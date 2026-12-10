@@ -1,0 +1,3212 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DRY card • Plataforma Digital</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#04091a',
+                            900: '#0a192f',
+                            800: '#102454',
+                            700: '#173375',
+                            600: '#1e429f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #070709;
+            color: #f4f4f6;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #070709;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1d4ed8;
+            border-radius: 9999px;
+        }
+
+        /* Animação Escada Rolante ("Escalator") */
+        .escalator-container {
+            position: relative;
+            height: 76px;
+            width: 100%;
+            max-width: 340px;
+            overflow: hidden;
+            mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+        }
+
+        .escalator-track {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .escalator-step {
+            position: absolute;
+            white-space: nowrap;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            padding: 4px 14px;
+            border-radius: 9999px;
+            background: rgba(10, 25, 47, 0.78);
+            border: 1px solid rgba(59, 130, 246, 0.45);
+            color: #93c5fd;
+            box-shadow: 0 4px 16px rgba(29, 78, 216, 0.3);
+            animation: escalatorMove 6s linear infinite;
+            opacity: 0;
+        }
+
+        .escalator-step:nth-child(1) { animation-delay: 0s; }
+        .escalator-step:nth-child(2) { animation-delay: 2s; }
+        .escalator-step:nth-child(3) { animation-delay: 4s; }
+
+        @keyframes escalatorMove {
+            0% {
+                transform: translate(-20px, 46px) scale(0.88);
+                opacity: 0;
+            }
+            15% { opacity: 1; }
+            50% {
+                transform: translate(95px, 23px) scale(1);
+                opacity: 1;
+                color: #ffffff;
+                border-color: rgba(96, 165, 250, 0.85);
+                background: rgba(29, 78, 216, 0.8);
+            }
+            85% { opacity: 1; }
+            100% {
+                transform: translate(215px, 0px) scale(0.88);
+                opacity: 0;
+            }
+        }
+
+        .dry-logo-glow {
+            text-shadow: 0 0 28px rgba(37, 99, 235, 0.7), 0 0 10px rgba(10, 25, 47, 0.95);
+        }
+
+        .card-navy-gradient {
+            background: linear-gradient(135deg, #0a192f 0%, #1d4ed8 65%, #0f255c 100%);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-600 selection:text-white">
+
+    <!-- Toast Container (Substitui alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[130] flex flex-col gap-2 max-w-[92vw] sm:max-w-sm pointer-events-none"></div>
+
+    <!-- =====================================================================
+         1. TELA INICIAL E AUTENTICAÇÃO (Fundo Preto + Logo DRY card + Escada Rolante)
+    ====================================================================== -->
+    <div id="auth-screen" class="min-h-screen bg-[#070709] flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
+        <div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] bg-blue-900/25 rounded-full blur-[115px] pointer-events-none"></div>
+
+        <!-- Indicador Discreto de Conexão com a Nuvem (Firebase / Local) -->
+        <div class="absolute top-4 right-4 z-20">
+            <div id="auth-cloud-status" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0e1016] border border-zinc-800 text-[11px] font-semibold text-zinc-400">
+                <span id="auth-cloud-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="auth-cloud-text">Modo Local</span>
+            </div>
+        </div>
+
+        <div class="w-full max-w-sm flex flex-col items-center z-10">
+            <!-- Logo DRY card em Azul Marinho / Royal -->
+            <div class="flex flex-col items-center mb-2 select-none">
+                <div class="w-16 h-16 rounded-2xl card-navy-gradient border border-blue-400/45 flex items-center justify-center shadow-lg shadow-blue-950/90 mb-3 relative">
+                    <svg class="w-8 h-8 text-blue-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="2" y="5" width="20" height="14" rx="3" stroke="currentColor"/>
+                        <path d="M2 10h20" stroke="currentColor"/>
+                        <path d="M6 15h4" stroke="currentColor" stroke-linecap="round"/>
+                    </svg>
+                    <span class="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-lg bg-[#0a192f] border border-blue-400/50 flex items-center justify-center text-blue-400">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </span>
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-black tracking-tight dry-logo-glow flex items-baseline gap-1.5">
+                    <span class="bg-gradient-to-b from-blue-300 via-blue-500 to-blue-800 bg-clip-text text-transparent">DRY</span>
+                    <span class="text-blue-400 font-extrabold text-3xl sm:text-4xl tracking-normal">card</span>
+                </h1>
+            </div>
+
+            <!-- Animação em Escada Rolante: (confiança) (agilidade) (anonimo) -->
+            <div class="escalator-container my-2 flex items-center justify-center" aria-label="Confiança, Agilidade, Anônimo">
+                <div class="escalator-track">
+                    <div class="escalator-step text-xs sm:text-sm font-mono">(confiança)</div>
+                    <div class="escalator-step text-xs sm:text-sm font-mono">(agilidade)</div>
+                    <div class="escalator-step text-xs sm:text-sm font-mono">(anonimo)</div>
+                </div>
+            </div>
+
+            <!-- Botão Fazer Login (em cima) e Criar Conta (em baixo) -->
+            <div id="auth-choice-buttons" class="w-full flex flex-col gap-3 mt-4">
+                <button type="button" onclick="openAuthForm('login')" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#0a192f] via-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-950/80 border border-blue-400/35 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>
+                    </svg>
+                    Fazer Login
+                </button>
+                <button type="button" onclick="openAuthForm('register')" class="w-full py-3.5 px-5 rounded-xl bg-[#0e1118] hover:bg-[#141925] text-blue-300 font-semibold text-sm border border-blue-900/70 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                        <circle cx="8.5" cy="7" r="4"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 8v6M23 11h-6"/>
+                    </svg>
+                    Criar Conta
+                </button>
+            </div>
+
+            <!-- Formulário de Login / Registro (Apenas User e Senha) -->
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="hidden w-full mt-5 bg-[#0e1016] border border-blue-900/60 rounded-2xl p-5 shadow-2xl fade-in">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="auth-form-title" class="text-base font-bold text-white">Fazer Login</h2>
+                    <button type="button" onclick="closeAuthForm()" class="text-xs text-zinc-400 hover:text-blue-400 px-2.5 py-1 rounded-lg bg-zinc-900">Voltar</button>
+                </div>
+
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-400 mb-1">Usuário (User)</label>
+                        <input id="auth-username" type="text" required autocomplete="username" placeholder="Digite seu user..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#07080c] border border-zinc-800 focus:border-blue-500 focus:outline-none text-sm text-white placeholder-zinc-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-400 mb-1">Senha</label>
+                        <input id="auth-password" type="password" required autocomplete="current-password" placeholder="Digite sua senha..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#07080c] border border-zinc-800 focus:border-blue-500 focus:outline-none text-sm text-white placeholder-zinc-600">
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-zinc-500 mt-3">
+                    Acesso anônimo e instantâneo. Nenhum e-mail ou documento é solicitado.
+                </p>
+
+                <button id="auth-submit-btn" type="submit" class="w-full mt-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-900/40 transition active:scale-[0.98]">
+                    Entrar na Conta
+                </button>
+
+                <div class="mt-3 pt-3 border-t border-zinc-800/80 flex justify-center">
+                    <button type="button" id="auth-switch-mode" onclick="toggleAuthMode()" class="text-xs text-blue-400 hover:underline">
+                        Não tem conta? Criar agora
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         2. APLICATIVO PRINCIPAL (TEMA AZUL MARINHO / ROYAL)
+    ====================================================================== -->
+    <div id="main-app" class="hidden flex-1 flex flex-col pb-24">
+
+        <!-- Top Header -->
+        <header class="sticky top-0 z-40 bg-[#070709]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3">
+            <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+                <!-- Logo Esquerda + Status Nuvem -->
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" onclick="switchTab('dashboard')" class="flex items-center gap-2 text-left group shrink-0">
+                        <div class="w-8 h-8 rounded-lg card-navy-gradient border border-blue-400/40 flex items-center justify-center font-black text-blue-200 text-sm shadow-sm">
+                            D
+                        </div>
+                        <span class="font-extrabold text-base tracking-tight text-white group-hover:text-blue-400 transition">
+                            DRY<span class="text-blue-500">.card</span>
+                        </span>
+                    </button>
+
+                    <div id="header-cloud-status" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111217] border border-zinc-800 text-[10px] font-semibold text-zinc-400">
+                        <span id="header-cloud-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                        <span id="header-cloud-text">Modo Local</span>
+                    </div>
+                </div>
+
+                <!-- Atalhos Direita: Chat IA, Saldo PIX, Sininho Notificações, Sair -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button type="button" onclick="openAiChat()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#0a192f] hover:bg-blue-900/60 border border-blue-500/40 text-blue-300 font-bold text-xs transition active:scale-95">
+                        <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span class="hidden xs:inline">Mano DRY IA</span>
+                        <span class="xs:hidden">IA</span>
+                    </button>
+
+                    <button type="button" onclick="openPixModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-blue-950/80 hover:bg-blue-900/80 border border-blue-500/40 text-blue-200 font-bold text-xs transition active:scale-95" title="Recarregar saldo via PIX">
+                        <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                        <span id="header-balance">R$ 0,00</span>
+                    </button>
+
+                    <!-- Sininho de Notificações -->
+                    <button type="button" onclick="handleBellClick()" class="relative p-2 rounded-full bg-[#12131a] hover:bg-blue-950/60 border border-zinc-800 hover:border-blue-500/40 text-zinc-300 hover:text-blue-300 transition" title="Notificações">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span id="header-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
+                    </button>
+
+                    <button type="button" onclick="logout()" class="p-2 rounded-full bg-[#12131a] hover:bg-red-950/40 border border-zinc-800 hover:border-red-800/50 text-zinc-400 hover:text-red-400 transition" title="Sair da conta">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Banner de Alerta Exclusivo para Admin (Recargas Pendentes / Compras Concluídas) -->
+        <div id="admin-alert-banner" class="hidden bg-gradient-to-r from-amber-600/20 via-blue-900/40 to-amber-600/20 border-b border-amber-500/40 px-4 py-2.5">
+            <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+                    <span id="admin-alert-text" class="font-bold text-amber-200">Nova atividade aguardando verificação no Painel Admin!</span>
+                </div>
+                <button type="button" onclick="switchTab('admin')" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-[11px] transition shrink-0">
+                    Verificar agora &rarr;
+                </button>
+            </div>
+        </div>
+
+        <!-- Conteúdo Principal -->
+        <main class="flex-1 w-full max-w-5xl mx-auto px-4 pt-4">
+
+            <!-- =========================================================
+                 ABA: DASHBOARD
+            ========================================================== -->
+            <section id="view-dashboard" class="space-y-4 fade-in">
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div id="dash-avatar" class="w-11 h-11 rounded-full bg-[#0a192f] border border-blue-500/40 flex items-center justify-center font-bold text-blue-300 text-base uppercase shrink-0">
+                            U
+                        </div>
+                        <div>
+                            <p class="text-xs text-zinc-400">Olá, <span id="dash-username" class="text-blue-400 font-semibold">usuário</span></p>
+                            <h2 class="text-xl font-extrabold text-white tracking-tight">Dashboard</h2>
+                            <div class="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
+                                <span class="text-blue-400 font-medium flex items-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                                    DRY card Oficial
+                                </span>
+                                <span>•</span>
+                                <span id="dash-available-count">0 produtos disponíveis</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openPixModal()" class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-[#181a22] hover:bg-[#20232e] border border-zinc-700/80 text-zinc-200 font-semibold text-xs transition flex items-center justify-center gap-1">
+                            Recarregar saldo
+                            <span class="text-blue-400">&rsaquo;</span>
+                        </button>
+                        <button type="button" onclick="openAiChat()" class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-[#0a192f] hover:bg-blue-950 border border-blue-500/40 text-blue-300 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            Comprar via IA
+                        </button>
+                        <button type="button" onclick="switchTab('loja')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                            Ver Loja
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grid 2x2 de Estatísticas -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Saldo Disponível</span>
+                            <div class="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                            </div>
+                        </div>
+                        <div id="stat-balance" class="text-xl sm:text-2xl font-extrabold text-white">R$ 0,00</div>
+                        <p class="text-[11px] text-zinc-500 mt-1">Pronto para usar</p>
+                    </div>
+
+                    <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Compras</span>
+                            <div class="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                            </div>
+                        </div>
+                        <div id="stat-purchases" class="text-xl sm:text-2xl font-extrabold text-white">0</div>
+                        <p class="text-[11px] text-zinc-500 mt-1">Itens adquiridos</p>
+                    </div>
+
+                    <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Total Gasto</span>
+                            <div class="w-7 h-7 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                            </div>
+                        </div>
+                        <div id="stat-spent" class="text-xl sm:text-2xl font-extrabold text-white">R$ 0,00</div>
+                        <p class="text-[11px] text-zinc-500 mt-1">Em produtos</p>
+                    </div>
+
+                    <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Ticket Médio</span>
+                            <div class="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                            </div>
+                        </div>
+                        <div id="stat-ticket" class="text-xl sm:text-2xl font-extrabold text-white">R$ 0,00</div>
+                        <p class="text-[11px] text-zinc-500 mt-1">Por compra</p>
+                    </div>
+                </div>
+
+                <!-- Minhas Recargas Pendentes / Histórico do Usuário -->
+                <div id="user-pix-history-card" class="hidden bg-[#111217] border border-blue-500/30 rounded-2xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-white">Minhas Solicitações de Recarga PIX</h3>
+                        <span class="text-[11px] text-blue-400 font-semibold">Conferência manual</span>
+                    </div>
+                    <div id="user-pix-history-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Minhas Compras -->
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <h3 class="text-sm font-bold text-white">Minhas compras</h3>
+                        <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+                            <div class="relative flex-1 sm:w-48">
+                                <input id="dash-search-purchases" oninput="renderDashboard()" type="text" placeholder="Buscar..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#0b0c10] border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none">
+                                <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                            </div>
+                            <button type="button" onclick="switchTab('loja')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shrink-0 transition">
+                                + Nova
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="dash-purchases-list"></div>
+                </div>
+
+                <!-- Vendas Recentes -->
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-white">Vendas recentes</h3>
+                            <p class="text-[11px] text-zinc-500">Atividade da loja em tempo real</p>
+                        </div>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></span>
+                    </div>
+
+                    <div id="recent-sales-feed" class="divide-y divide-zinc-800/70"></div>
+                </div>
+            </section>
+
+            <!-- =========================================================
+                 ABA: LOJA (3 Categorias: Full Info, Basic Info, Dados Auxiliares)
+            ========================================================== -->
+            <section id="view-loja" class="hidden space-y-4 fade-in">
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-extrabold text-white">Loja DRY card</h2>
+                            <p class="text-xs text-zinc-400">Escolha entre as 3 categorias oficiais ou compre pelo <button type="button" onclick="openAiChat()" class="text-blue-400 font-bold underline">Mano DRY IA</button>.</p>
+                        </div>
+                        <div class="relative w-full sm:w-60">
+                            <input id="loja-search" oninput="renderStore()" type="text" placeholder="Buscar produto..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0b0c10] border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none">
+                            <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        </div>
+                    </div>
+
+                    <!-- Abas de Filtro das 3 Categorias + Todas -->
+                    <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                        <button type="button" onclick="setStoreCategoryFilter('Todas')" data-cat="Todas" class="store-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-blue-600 text-white shadow-md shadow-blue-900/40 transition">
+                            Todas
+                        </button>
+                        <button type="button" onclick="setStoreCategoryFilter('Full Info')" data-cat="Full Info" class="store-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-[#181a22] text-zinc-400 hover:text-white border border-zinc-800 transition">
+                            Full Info
+                        </button>
+                        <button type="button" onclick="setStoreCategoryFilter('Basic Info')" data-cat="Basic Info" class="store-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-[#181a22] text-zinc-400 hover:text-white border border-zinc-800 transition">
+                            Basic Info
+                        </button>
+                        <button type="button" onclick="setStoreCategoryFilter('Dados Auxiliares')" data-cat="Dados Auxiliares" class="store-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-[#181a22] text-zinc-400 hover:text-white border border-zinc-800 transition">
+                            Dados Auxiliares
+                        </button>
+                    </div>
+                </div>
+
+                <div id="loja-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+            </section>
+
+            <!-- =========================================================
+                 ABA: PACOTES
+            ========================================================== -->
+            <section id="view-pacotes" class="hidden space-y-4 fade-in">
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-white">Pacotes & Combos</h2>
+                        <p class="text-xs text-zinc-400">Lotes promocionais prontos com desconto exclusivo.</p>
+                    </div>
+                    <div class="relative w-full sm:w-60">
+                        <input id="pacotes-search" oninput="renderPackages()" type="text" placeholder="Filtrar pacotes..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0b0c10] border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none">
+                        <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </div>
+                </div>
+
+                <div id="pacotes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+            </section>
+
+            <!-- =========================================================
+                 ABA: INVENTÁRIO
+            ========================================================== -->
+            <section id="view-inventario" class="hidden space-y-4 fade-in">
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div id="inv-avatar" class="w-11 h-11 rounded-full bg-[#0a192f] border border-blue-500/40 flex items-center justify-center font-bold text-blue-300 uppercase">
+                            U
+                        </div>
+                        <div>
+                            <h3 id="inv-username" class="font-bold text-sm text-white">usuário</h3>
+                            <p class="text-xs text-zinc-400">Saldo • <span id="inv-balance" class="text-blue-400 font-semibold">R$ 0,00</span></p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-5">
+                        <div class="text-center">
+                            <div id="inv-count-unidades" class="text-base font-extrabold text-white">0</div>
+                            <div class="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">Unidades</div>
+                        </div>
+                        <div class="text-center">
+                            <div id="inv-count-pacotes" class="text-base font-extrabold text-white">0</div>
+                            <div class="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">Pacotes</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                        <button type="button" onclick="copyAllCodes()" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-blue-900/40">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            Copiar todos
+                        </button>
+                    </div>
+                </div>
+
+                <p class="text-xs text-zinc-400 px-1">
+                    Aqui ficam os códigos e detalhes dos produtos que você comprou. Copie o código e envie no <span class="text-blue-400 font-semibold">Telegram</span> para resgatar seu produto.
+                </p>
+
+                <div class="flex items-center gap-4 border-b border-zinc-800 px-1">
+                    <button type="button" id="inv-tab-unidade" onclick="setInventoryFilter('unidade')" class="pb-2.5 text-xs font-bold border-b-2 border-blue-500 text-blue-400 transition">
+                        Unidades (<span id="inv-tab-count-u">0</span>)
+                    </button>
+                    <button type="button" id="inv-tab-pacote" onclick="setInventoryFilter('pacote')" class="pb-2.5 text-xs font-bold border-b-2 border-transparent text-zinc-500 hover:text-zinc-300 transition">
+                        Pacotes (<span id="inv-tab-count-p">0</span>)
+                    </button>
+                </div>
+
+                <div id="inventory-list" class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-6"></div>
+            </section>
+
+            <!-- =========================================================
+                 ABA: CARRINHO
+            ========================================================== -->
+            <section id="view-carrinho" class="hidden space-y-4 fade-in">
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-zinc-800/80 flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-extrabold text-white">Carrinho</h2>
+                            <p class="text-[11px] text-zinc-500">Carrinho não reserva estoque • máx. 5 itens por pedido</p>
+                        </div>
+                        <button type="button" onclick="switchTab('loja')" class="px-3.5 py-2 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700/70 text-xs font-semibold text-zinc-200 transition flex items-center gap-1.5">
+                            <span>&larr;</span> Continuar comprando
+                        </button>
+                    </div>
+
+                    <div id="cart-content" class="p-5 sm:p-8"></div>
+                </div>
+            </section>
+
+            <!-- =========================================================
+                 ABA: PAINEL ADMIN (Exclusivo para admin / nasser22)
+            ========================================================== -->
+            <section id="view-admin" class="hidden space-y-5 fade-in">
+                <div class="bg-gradient-to-r from-[#0a192f] to-[#111217] border border-blue-500/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-[10px] font-bold uppercase tracking-wider mb-1">
+                            Acesso Restrito • Administrador
+                        </div>
+                        <h2 class="text-xl font-extrabold text-white">Painel Admin • DRY card</h2>
+                        <p class="text-xs text-zinc-400">Confira recargas PIX manualmente em tempo real, veja notificações de compras concluídas, edite produtos e configure o Firebase.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="admin-cloud-badge" class="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-300 text-xs font-bold">
+                            Modo Local
+                        </span>
+                        <span id="admin-pending-pill" class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
+                            0 PIX pendentes
+                        </span>
+                    </div>
+                </div>
+
+                <!-- =========================================================
+                     SEÇÃO DESTACADA: NOTIFICAÇÕES DE RECARGA PIX & COMPRAS CONCLUÍDAS
+                ========================================================== -->
+                <div class="bg-[#111217] border-2 border-amber-500/50 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl shadow-amber-950/20">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                        <div>
+                            <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                                Verifique o Pix • Confirmações de Pagamento & Compras
+                            </h3>
+                            <p class="text-[11px] text-zinc-400 mt-0.5">Veja o que cada cliente escreveu na caixa após o Pix, confira o valor recebido e aprove para creditar o saldo.</p>
+                        </div>
+                        <button type="button" onclick="clearProcessedAdminLogs()" class="px-3 py-1.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px] font-semibold transition">
+                            Limpar já conferidos
+                        </button>
+                    </div>
+
+                    <!-- Lista de Solicitações de PIX (Pendentes e Histórico) -->
+                    <div class="space-y-3">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Confirmações de PIX Recebidas</h4>
+                        <div id="admin-pix-requests-list" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Lista de Notificações de Compras Concluídas -->
+                    <div class="space-y-2.5 pt-3 border-t border-zinc-800/80">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-blue-300">Notificações de Compras Concluídas na Loja</h4>
+                        <div id="admin-purchase-notifs-list" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- Grid Admin: Criar/Editar Produto + Configurações PIX e Telegram -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Formulário Produto -->
+                    <div id="admin-prod-form-card" class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5 transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h3 id="admin-prod-form-title" class="text-sm font-bold text-white flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                                Adicionar / Editar Produto
+                            </h3>
+                            <span id="admin-edit-badge" class="hidden px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase">
+                                Modo Edição
+                            </span>
+                        </div>
+                        <form id="admin-product-form" onsubmit="handleSaveProduct(event)" class="space-y-3">
+                            <input type="hidden" id="admin-prod-id">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Categoria / Tipo</label>
+                                    <select id="admin-prod-category" class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                                        <option value="Full Info">Full Info</option>
+                                        <option value="Basic Info">Basic Info</option>
+                                        <option value="Dados Auxiliares">Dados Auxiliares</option>
+                                        <option value="Pacote">Pacote (Combo)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Nome do Produto</label>
+                                    <input id="admin-prod-name" type="text" required placeholder="Ex: Cartão Gold Full Info" class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Preço (R$)</label>
+                                    <input id="admin-prod-price" type="number" step="0.01" min="1.00" required placeholder="35.00" class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Quantidade em Estoque</label>
+                                    <input id="admin-prod-stock" type="number" min="0" step="1" required placeholder="15" class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Resumo Curto (Visível no Card e Chat IA)</label>
+                                <input id="admin-prod-desc" type="text" required placeholder="Resumo rápido visível na vitrine e na lista do bot..." class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Conteúdo / Detalhes Entregues no Inventário</label>
+                                <textarea id="admin-prod-details" rows="3" required placeholder="Escreva aqui todos os detalhes, dados inclusos, instruções de resgate e especificações..." class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+
+                            <div class="flex items-center gap-2 pt-1">
+                                <button id="admin-save-prod-btn" type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition">
+                                    Salvar Produto em Tempo Real
+                                </button>
+                                <button type="button" id="admin-cancel-edit" onclick="resetAdminProductForm()" class="hidden py-2.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-xs transition">
+                                    Cancelar Edição
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Configurações Chave PIX Manual & Telegram -->
+                    <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                                Configuração Chave PIX Manual & Telegram
+                            </h3>
+                            <form id="admin-settings-form" onsubmit="handleSaveSettings(event)" class="space-y-3">
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Sua Chave PIX (Exibida na tela de recarga)</label>
+                                    <input id="admin-pix-key" type="text" required placeholder="diego.gomes.legal.br.cia@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-blue-300 font-mono focus:border-blue-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Nome do Titular da Conta PIX</label>
+                                    <input id="admin-pix-holder" type="text" required placeholder="Diego Gomes" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-zinc-400 mb-1">Seu @ do Telegram (para resgate do código)</label>
+                                    <input id="admin-telegram" type="text" required placeholder="@drycard_suporte" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none">
+                                </div>
+                                <div class="p-3 rounded-xl bg-[#090a0f] border border-zinc-800/80 text-[11px] text-zinc-400">
+                                    Com o Firebase ativo, qualquer alteração aqui reflete instantaneamente para todos os clientes que acessarem o site no GitHub Pages.
+                                </div>
+                                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition">
+                                    Salvar Configurações PIX & Telegram
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- =========================================================
+                     CONFIGURAÇÃO DO BANCO DE DADOS FIREBASE (Opcional via UI)
+                ========================================================== -->
+                <div class="bg-[#111217] border border-emerald-500/35 rounded-2xl p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                Conexão Firebase Realtime Database (Nuvem Gratuita)
+                            </h3>
+                            <p class="text-[11px] text-zinc-400 mt-0.5">
+                                Suas credenciais do Firebase já estão configuradas no topo do código <code class="text-blue-300">index.html</code> para sincronizar todos os aparelhos em tempo real.
+                            </p>
+                        </div>
+                        <button type="button" onclick="resetFirebaseOverride()" class="px-3 py-1.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px] font-semibold transition">
+                            Usar Config do Código
+                        </button>
+                    </div>
+
+                    <form id="admin-firebase-form" onsubmit="handleSaveFirebaseConfig(event)" class="space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-zinc-400 mb-1">apiKey</label>
+                                <input id="fb-apiKey" type="text" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-zinc-400 mb-1">authDomain</label>
+                                <input id="fb-authDomain" type="text" placeholder="seu-projeto.firebaseapp.com" class="w-full px-3 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-zinc-400 mb-1">databaseURL (Obrigatório para Realtime DB)</label>
+                                <input id="fb-databaseURL" type="text" placeholder="https://dry-card-8dc64-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-emerald-300 focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-zinc-400 mb-1">projectId</label>
+                                <input id="fb-projectId" type="text" placeholder="dry-card-8dc64" class="w-full px-3 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-zinc-400 mb-1">storageBucket</label>
+                                <input id="fb-storageBucket" type="text" placeholder="dry-card-8dc64.firebasestorage.app" class="w-full px-3 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-zinc-400 mb-1">messagingSenderId / appId</label>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <input id="fb-messagingSenderId" type="text" placeholder="Sender ID" class="w-full px-2.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                                    <input id="fb-appId" type="text" placeholder="App ID" class="w-full px-2.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span class="text-[11px] text-zinc-500">
+                                Dica: Se você criou o Realtime Database no Firebase, confira se a <code class="text-zinc-300">databaseURL</code> está preenchida corretamente.
+                            </span>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/50 transition">
+                                Conectar & Sincronizar Firebase
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Editor de Falas do Bot (Mano DRY IA) -->
+                <div class="bg-[#111217] border border-blue-500/35 rounded-2xl p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                                Configurar Falas do Bot (Mano DRY IA)
+                            </h3>
+                            <p class="text-[11px] text-zinc-400 mt-0.5">Personalize as mensagens que o assistente envia para cada ação dos clientes no chat.</p>
+                        </div>
+                        <button type="button" onclick="restoreDefaultBotScripts()" class="px-3 py-1.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px] font-semibold transition">
+                            Restaurar Falas Padrão
+                        </button>
+                    </div>
+
+                    <form id="admin-bot-scripts-form" onsubmit="handleSaveBotScripts(event)" class="space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Saudação Inicial do Bot</label>
+                                <textarea id="bot-msg-welcome" rows="2" required class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Fala ao selecionar "Full Info"</label>
+                                <textarea id="bot-msg-full" rows="2" required class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Fala ao selecionar "Basic Info"</label>
+                                <textarea id="bot-msg-basic" rows="2" required class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Fala ao selecionar "Dados Auxiliares"</label>
+                                <textarea id="bot-msg-aux" rows="2" required class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Fala quando a categoria estiver sem estoque</label>
+                                <textarea id="bot-msg-empty" rows="2" required class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Fala ao adicionar produto ao carrinho pelo chat</label>
+                                <textarea id="bot-msg-added" rows="2" required class="w-full px-3.5 py-2 rounded-xl bg-[#090a0f] border border-zinc-800 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="pt-1 flex justify-end">
+                            <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition">
+                                Salvar Falas do Bot
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Lista de Produtos Cadastrados -->
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="text-sm font-bold text-white">Produtos Cadastrados (<span id="admin-total-products">0</span>)</h3>
+                        <button type="button" onclick="restoreDefaultCatalog()" class="px-3 py-1.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-blue-300 text-[11px] font-semibold transition">
+                            Restaurar Catálogo Padrão
+                        </button>
+                    </div>
+                    <div id="admin-products-list" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Gerenciar Usuários e Saldos -->
+                <div class="bg-[#111217] border border-zinc-800/90 rounded-2xl p-4 sm:p-5">
+                    <h3 class="text-sm font-bold text-white mb-3">Usuários Registrados & Controle Manual de Saldo</h3>
+                    <div id="admin-users-list" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- =================================================================
+             BOTÃO FLUTUANTE DO CHAT IA ("Mano DRY IA")
+        ================================================================== -->
+        <button type="button" onclick="openAiChat()" class="fixed bottom-20 right-4 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-[#0a192f] via-blue-700 to-blue-600 hover:from-blue-700 hover:to-blue-500 text-white font-bold text-xs shadow-xl shadow-blue-950/90 border border-blue-400/50 transition active:scale-95">
+            <span class="relative flex h-2.5 w-2.5">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-300 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-400"></span>
+            </span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Chat IA</span>
+        </button>
+
+        <!-- =================================================================
+             BOTTOM NAVIGATION BAR
+        ================================================================== -->
+        <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#0b0c10]/95 backdrop-blur-lg border-t border-zinc-800/90 px-2 py-1.5">
+            <div class="max-w-lg mx-auto flex items-center justify-around">
+                <button type="button" onclick="switchTab('loja')" data-tab="loja" class="nav-btn flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-zinc-500 hover:text-zinc-300 transition">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                    <span class="text-[10px] font-semibold">Loja</span>
+                </button>
+
+                <button type="button" onclick="switchTab('pacotes')" data-tab="pacotes" class="nav-btn flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-zinc-500 hover:text-zinc-300 transition">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                    <span class="text-[10px] font-semibold">Pacotes</span>
+                </button>
+
+                <button type="button" onclick="switchTab('inventario')" data-tab="inventario" class="nav-btn flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-zinc-500 hover:text-zinc-300 transition relative">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+                    <span class="text-[10px] font-semibold">Inventário</span>
+                </button>
+
+                <button type="button" onclick="switchTab('carrinho')" data-tab="carrinho" class="nav-btn flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-zinc-500 hover:text-zinc-300 transition relative">
+                    <div class="relative">
+                        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        <span id="nav-cart-badge" class="hidden absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+                    </div>
+                    <span class="text-[10px] font-semibold">Carrinho</span>
+                </button>
+
+                <button type="button" onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-blue-500 transition">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                    <span class="text-[10px] font-semibold">Início</span>
+                </button>
+
+                <!-- Tab Exclusiva do Admin -->
+                <button type="button" id="nav-btn-admin" onclick="switchTab('admin')" data-tab="admin" class="hidden nav-btn flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-zinc-500 hover:text-blue-400 transition relative">
+                    <div class="relative">
+                        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span id="nav-admin-badge" class="hidden absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+                    </div>
+                    <span class="text-[10px] font-semibold">Admin</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- =====================================================================
+         PAINEL / MODAL DO CHAT IA ("Mano DRY IA")
+    ====================================================================== -->
+    <div id="ai-chat-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-[#0b0d13] border border-blue-500/40 rounded-t-3xl sm:rounded-2xl w-full max-w-lg h-[86vh] sm:h-[620px] flex flex-col overflow-hidden shadow-2xl shadow-blue-950/80 fade-in">
+            <div class="px-4 py-3.5 bg-gradient-to-r from-[#0a192f] via-[#102454] to-[#0a192f] border-b border-blue-500/30 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-blue-600/30 border border-blue-400/50 flex items-center justify-center text-blue-200 font-black text-sm relative">
+                        IA
+                        <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0a192f]"></span>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+                            Mano DRY • Assistente IA
+                        </h3>
+                        <p class="text-[11px] text-blue-300">Catálogo inteligente em tempo real</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="resetAiChat()" class="px-2.5 py-1.5 rounded-lg bg-blue-950/80 hover:bg-blue-900 border border-blue-500/30 text-[11px] font-semibold text-blue-200 transition">
+                        Reiniciar
+                    </button>
+                    <button type="button" onclick="closeAiChat()" class="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 bg-[#070709]"></div>
+
+            <div class="px-4 py-3 bg-[#0e1017] border-t border-zinc-800/90 flex items-center justify-between gap-2 shrink-0">
+                <button type="button" onclick="resetAiChat()" class="text-xs font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    Ver as 3 categorias
+                </button>
+                <button type="button" onclick="closeAiChat(); switchTab('carrinho')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                    Ir para Carrinho (<span id="ai-chat-cart-count">0</span>)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: DETALHES COMPLETOS DO PRODUTO
+    ====================================================================== -->
+    <div id="product-details-modal" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#111217] border border-blue-500/40 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl fade-in">
+            <div class="p-4 bg-[#0a192f] border-b border-blue-500/30 flex items-center justify-between">
+                <span id="detail-modal-category" class="px-2.5 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-[10px] font-bold uppercase tracking-wider">
+                    Full Info
+                </span>
+                <button type="button" onclick="closeProductDetailsModal()" class="text-zinc-300 hover:text-white p-1 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 id="detail-modal-name" class="text-lg font-extrabold text-white">Nome do Produto</h3>
+                        <p id="detail-modal-stock" class="text-xs text-emerald-400 font-semibold mt-0.5">Estoque disponível: 10 un.</p>
+                    </div>
+                    <div id="detail-modal-price" class="text-xl font-black text-blue-400">R$ 0,00</div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-[#090a0f] border border-zinc-800 space-y-2">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Detalhes & Especificações</div>
+                    <p id="detail-modal-fulltext" class="text-xs text-zinc-200 whitespace-pre-line leading-relaxed"></p>
+                </div>
+
+                <div class="flex items-center gap-2.5 pt-1">
+                    <button type="button" id="detail-modal-add-btn" class="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        Adicionar ao Carrinho
+                    </button>
+                    <button type="button" onclick="closeProductDetailsModal()" class="py-3 px-4 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold text-xs">
+                        Fechar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: RECARGA PIX MANUAL (Valores de R$ 20 a R$ 500 + Confirmação)
+    ====================================================================== -->
+    <div id="pix-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-[#111217] border border-blue-900/70 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl fade-in my-auto">
+            <div class="p-4 border-b border-zinc-800 flex items-center justify-between bg-[#0c0e14]">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 font-bold text-xs">
+                        PIX
+                    </div>
+                    <h3 class="font-bold text-sm text-white">Recarregar Saldo via PIX</h3>
+                </div>
+                <button type="button" onclick="closePixModal()" class="text-zinc-400 hover:text-white p-1 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- ETAPA 1: Escolher Valor (R$ 20 até R$ 500) -->
+                <div id="pix-step-amount">
+                    <label class="block text-xs font-semibold text-zinc-300 mb-2">
+                        Escolha o valor da recarga (Mínimo <span class="text-blue-400 font-bold">R$ 20</span> • Máximo <span class="text-blue-400 font-bold">R$ 500</span>)
+                    </label>
+                    <div class="grid grid-cols-3 gap-2 mb-3">
+                        <button type="button" onclick="selectPixPreset(20)" class="py-2 rounded-xl bg-[#181a22] hover:bg-blue-950 border border-zinc-700 hover:border-blue-500 text-xs font-bold text-blue-300 transition">R$ 20</button>
+                        <button type="button" onclick="selectPixPreset(50)" class="py-2 rounded-xl bg-[#181a22] hover:bg-blue-950 border border-zinc-700 hover:border-blue-500 text-xs font-bold text-blue-300 transition">R$ 50</button>
+                        <button type="button" onclick="selectPixPreset(100)" class="py-2 rounded-xl bg-[#181a22] hover:bg-blue-950 border border-zinc-700 hover:border-blue-500 text-xs font-bold text-blue-300 transition">R$ 100</button>
+                        <button type="button" onclick="selectPixPreset(150)" class="py-2 rounded-xl bg-[#181a22] hover:bg-blue-950 border border-zinc-700 hover:border-blue-500 text-xs font-bold text-blue-300 transition">R$ 150</button>
+                        <button type="button" onclick="selectPixPreset(250)" class="py-2 rounded-xl bg-[#181a22] hover:bg-blue-950 border border-zinc-700 hover:border-blue-500 text-xs font-bold text-blue-300 transition">R$ 250</button>
+                        <button type="button" onclick="selectPixPreset(500)" class="py-2 rounded-xl bg-[#181a22] hover:bg-blue-950 border border-zinc-700 hover:border-blue-500 text-xs font-bold text-blue-300 transition">R$ 500</button>
+                    </div>
+
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-blue-400">R$</span>
+                        <input id="pix-amount-input" type="number" min="20" max="500" step="1" value="50" class="w-full pl-10 pr-4 py-3 rounded-xl bg-[#08090d] border border-zinc-700 focus:border-blue-500 focus:outline-none text-base font-extrabold text-white">
+                    </div>
+                    <p id="pix-error-msg" class="hidden text-xs text-red-400 mt-1.5"></p>
+                    <button type="button" onclick="proceedToPixPayment()" class="w-full mt-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-900/40 transition">
+                        Continuar para Pagamento PIX
+                    </button>
+                </div>
+
+                <!-- ETAPA 2: Exibir Chave PIX Manual + Botão "Já paguei / Informar comprovante" -->
+                <div id="pix-step-code" class="hidden space-y-3.5 fade-in">
+                    <div class="bg-[#090b10] border border-blue-900/60 rounded-xl p-4 text-center space-y-2">
+                        <span class="text-[11px] uppercase tracking-wider text-zinc-400">Valor exato a transferir via PIX</span>
+                        <div id="pix-display-value" class="text-2xl font-black text-blue-400">R$ 50,00</div>
+                        <p class="text-[11px] text-zinc-400">
+                            Copie a chave PIX abaixo, faça a transferência no app do seu banco e clique em <strong class="text-white">"Já paguei / Informar comprovante"</strong>.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Chave PIX (E-mail)</label>
+                        <div class="flex gap-2">
+                            <input id="pix-manual-key-display" type="text" readonly class="flex-1 px-3 py-2.5 rounded-xl bg-[#08090d] border border-blue-500/40 text-xs font-mono text-blue-300 focus:outline-none">
+                            <button type="button" onclick="copyManualPixKey()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shrink-0 transition">
+                                Copiar Chave
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-zinc-500 mt-1">Titular: <span id="pix-holder-display" class="text-zinc-300 font-semibold">Diego Gomes</span></p>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
+                        <strong>Aviso:</strong> Após o pagamento, sua recarga passa por conferência manual do administrador e o saldo cai na sua conta assim que for aprovado.
+                    </div>
+
+                    <div class="pt-1 flex flex-col gap-2">
+                        <button type="button" onclick="openPixConfirmationBox()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-950/50 transition">
+                            ✓ Já paguei / Informar comprovante
+                        </button>
+                        <button type="button" onclick="resetPixModal()" class="w-full py-1.5 rounded-xl text-xs text-zinc-400 hover:text-white transition">
+                            Alterar valor
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ETAPA 3: Caixa para escrever User, Nome do Pagador no PIX e Mensagem -->
+                <form id="pix-step-confirm-form" onsubmit="submitPixConfirmation(event)" class="hidden space-y-3.5 fade-in">
+                    <div class="p-3 rounded-xl bg-blue-950/40 border border-blue-500/30 flex items-center justify-between">
+                        <span class="text-xs text-blue-200 font-semibold">Confirmando PIX de:</span>
+                        <span id="pix-confirm-amount-badge" class="text-sm font-black text-blue-400">R$ 50,00</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1">Seu User da conta DRY card</label>
+                        <input id="pix-confirm-user" type="text" required placeholder="Digite seu user..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#08090d] border border-zinc-700 focus:border-blue-500 focus:outline-none text-xs text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1">Nome completo de quem pagou no PIX</label>
+                        <input id="pix-confirm-payer-name" type="text" required placeholder="Ex: Diego Gomes da Silva" class="w-full px-3.5 py-2.5 rounded-xl bg-[#08090d] border border-zinc-700 focus:border-blue-500 focus:outline-none text-xs text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1">Mensagem / Detalhes do pagamento (Aparece para o Admin)</label>
+                        <textarea id="pix-confirm-message" rows="3" required placeholder="Escreva seu user, nome do pagador, horário ou observação do Pix..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#08090d] border border-zinc-700 focus:border-blue-500 focus:outline-none text-xs text-white"></textarea>
+                    </div>
+
+                    <p class="text-[11px] text-amber-300/90">
+                        Autorização manual: o administrador receberá sua mensagem imediatamente para conferir o Pix e liberar seu saldo.
+                    </p>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs shadow-lg shadow-blue-900/40 transition">
+                            Enviar Confirmação ao Admin
+                        </button>
+                        <button type="button" onclick="backToPixKeyStep()" class="py-3 px-3.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold text-xs">
+                            Voltar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: SUCESSO NA COMPRA + CÓDIGO PARA ENVIAR NO TELEGRAM
+    ====================================================================== -->
+    <div id="purchase-success-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#111217] border border-blue-500/50 rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl fade-in text-center">
+            <div class="w-14 h-14 rounded-2xl bg-blue-600/20 border border-blue-500/40 text-blue-400 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 class="text-lg font-extrabold text-white">Compra Realizada com Sucesso!</h3>
+            <p class="text-xs text-zinc-400 mt-1">
+                Copie o código abaixo e envie para nosso Telegram (<span id="modal-telegram-handle" class="text-blue-400 font-bold">@drycard_suporte</span>) para receber seu produto imediatamente.
+            </p>
+
+            <div id="purchased-codes-container" class="my-4 space-y-2 max-h-48 overflow-y-auto text-left"></div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 mt-4">
+                <a id="modal-telegram-link" href="https://t.me/" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-900/40 transition">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.69-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.42-.88.03-.24.35-.49.96-.75 3.78-1.65 6.31-2.74 7.58-3.27 3.61-1.51 4.35-1.77 4.84-1.78.11 0 .35.03.5.16.13.1.17.24.18.34.02.07.02.21 0 .33z"/></svg>
+                    Abrir Telegram
+                </a>
+                <button type="button" onclick="closePurchaseSuccessModal()" class="py-3 px-4 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold text-xs transition">
+                    Ir para Inventário
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         JAVASCRIPT LOGIC: FIREBASE REALTIME DATABASE + FALLBACK LOCALSTORAGE
+    ====================================================================== -->
+    <script type="module">
+        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+        import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-database.js";
+
+        // ====================================================================
+        // CONFIGURAÇÃO DO FIREBASE (PROJETO: DRY CARD)
+        // ====================================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBsnrbfZHQQCqm35RIztWDBME_f5yU77HU",
+            authDomain: "dry-card-8dc64.firebaseapp.com",
+            databaseURL: "https://dry-card-8dc64-default-rtdb.firebaseio.com",
+            projectId: "dry-card-8dc64",
+            storageBucket: "dry-card-8dc64.firebasestorage.app",
+            messagingSenderId: "481556631",
+            appId: "1:481556631:web:091b0de1e364ec9c8d11d2"
+        };
+
+        const STORAGE_KEYS = {
+            USERS: 'drycard_users_v5',
+            SESSION: 'drycard_session_v5',
+            PRODUCTS: 'drycard_products_v5',
+            SETTINGS: 'drycard_settings_v5',
+            RECENT_SALES: 'drycard_recent_sales_v5',
+            BOT_SCRIPTS: 'drycard_bot_scripts_v5',
+            PIX_REQUESTS: 'drycard_pix_requests_v5',
+            PURCHASE_NOTIFS: 'drycard_purchase_notifs_v5',
+            FB_OVERRIDE: 'drycard_firebase_override_v5'
+        };
+
+        const DEFAULT_BOT_SCRIPTS = {
+            welcome: 'Bem-vindo aos serviços do mano DRY! Temos disponíveis as 3 melhores categorias:',
+            fullInfo: 'Excelente escolha! Aqui estão os produtos disponíveis em estoque na categoria Full Info:',
+            basicInfo: 'Boa! Confira as opções disponíveis agora na categoria Basic Info:',
+            dadosAuxiliares: 'Fechou! Estes são os itens em estoque na categoria Dados Auxiliares:',
+            emptyCategory: 'No momento estamos sem estoque nessa categoria. Escolha outra opção abaixo ou chame no suporte!',
+            addedToCart: 'Produto adicionado ao seu carrinho! Deseja adicionar mais algum item ou ir finalizar o pedido?'
+        };
+
+        function getDefaultCatalog() {
+            return [
+                // CATEGORIA: FULL INFO (Gold R$ 35, Platinum R$ 50, Black R$ 140)
+                {
+                    id: 'prod-fi-gold-1',
+                    name: 'Cartão Gold Full Info',
+                    category: 'Full Info',
+                    type: 'unidade',
+                    price: 35.00,
+                    stock: 25,
+                    desc: 'Nível Gold completo com todos os dados cadastrais validados.',
+                    details: '• Categoria: Full Info\n• Nível: Gold\n• Inclusos: Número, Validade, CVV, Nome Completo, CPF e Dados Cadastrais\n• Entrega: Código imediato no inventário para resgate no Telegram.'
+                },
+                {
+                    id: 'prod-fi-gold-2',
+                    name: 'Cartão Gold Plus Full Info',
+                    category: 'Full Info',
+                    type: 'unidade',
+                    price: 35.00,
+                    stock: 18,
+                    desc: 'Gold Plus Full Info verificado com alta taxa de aprovação.',
+                    details: '• Categoria: Full Info\n• Nível: Gold Plus\n• Inclusos: Info completa + endereço e telefone vinculados\n• Entrega: Código exclusivo no inventário.'
+                },
+                {
+                    id: 'prod-fi-plat-1',
+                    name: 'Cartão Platinum Full Info',
+                    category: 'Full Info',
+                    type: 'unidade',
+                    price: 50.00,
+                    stock: 15,
+                    desc: 'Nível Platinum Full Info com limite superior e dados completos.',
+                    details: '• Categoria: Full Info\n• Nível: Platinum\n• Inclusos: Dados completos do titular, CPF, data de nascimento e endereço\n• Suporte prioritário via Telegram.'
+                },
+                {
+                    id: 'prod-fi-plat-2',
+                    name: 'Cartão Platinum Elite Full Info',
+                    category: 'Full Info',
+                    type: 'unidade',
+                    price: 50.00,
+                    stock: 12,
+                    desc: 'Platinum Elite Full Info selecionado e testado na hora.',
+                    details: '• Categoria: Full Info\n• Nível: Platinum Elite\n• Inclusos: Ficha cadastral completa + CVV ativo\n• Resgate imediato via código.'
+                },
+                {
+                    id: 'prod-fi-black-1',
+                    name: 'Cartão Black Full Info',
+                    category: 'Full Info',
+                    type: 'unidade',
+                    price: 140.00,
+                    stock: 8,
+                    desc: 'Categoria Black Full Info de altíssimo padrão e limite.',
+                    details: '• Categoria: Full Info\n• Nível: Black\n• Inclusos: Dossiê completo do titular, CPF, endereço, telefone e dados completos\n• Garantia de troca conforme regras da loja.'
+                },
+                {
+                    id: 'prod-fi-black-2',
+                    name: 'Cartão Black Infinite Full Info',
+                    category: 'Full Info',
+                    type: 'unidade',
+                    price: 140.00,
+                    stock: 6,
+                    desc: 'Black Infinite Full Info exclusivo com máxima qualidade.',
+                    details: '• Categoria: Full Info\n• Nível: Black Infinite\n• Inclusos: Informações completas de alta qualidade + atendimento VIP no Telegram.'
+                },
+
+                // CATEGORIA: DADOS AUXILIARES (Gold R$ 30, Platinum R$ 45)
+                {
+                    id: 'prod-aux-gold-1',
+                    name: 'Cartão Gold • Dados Auxiliares',
+                    category: 'Dados Auxiliares',
+                    type: 'unidade',
+                    price: 30.00,
+                    stock: 22,
+                    desc: 'Nível Gold com dados auxiliares complementares do titular.',
+                    details: '• Categoria: Dados Auxiliares\n• Nível: Gold\n• Inclusos: Dados principais + informações auxiliares de confirmação\n• Valor promocional Gold.'
+                },
+                {
+                    id: 'prod-aux-gold-2',
+                    name: 'Cartão Gold Plus • Dados Auxiliares',
+                    category: 'Dados Auxiliares',
+                    type: 'unidade',
+                    price: 30.00,
+                    stock: 16,
+                    desc: 'Gold Plus com pacote de dados auxiliares prontos para uso.',
+                    details: '• Categoria: Dados Auxiliares\n• Nível: Gold Plus\n• Inclusos: Informações auxiliares verificadas + suporte rápido.'
+                },
+                {
+                    id: 'prod-aux-plat-1',
+                    name: 'Cartão Platinum • Dados Auxiliares',
+                    category: 'Dados Auxiliares',
+                    type: 'unidade',
+                    price: 45.00,
+                    stock: 14,
+                    desc: 'Nível Platinum com dados auxiliares completos e atualizados.',
+                    details: '• Categoria: Dados Auxiliares\n• Nível: Platinum\n• Inclusos: Dados auxiliares completos de titular Platinum.'
+                },
+                {
+                    id: 'prod-aux-plat-2',
+                    name: 'Cartão Platinum Elite • Dados Auxiliares',
+                    category: 'Dados Auxiliares',
+                    type: 'unidade',
+                    price: 45.00,
+                    stock: 10,
+                    desc: 'Platinum Elite com dados auxiliares selecionados.',
+                    details: '• Categoria: Dados Auxiliares\n• Nível: Platinum Elite\n• Inclusos: Dados auxiliares de alta precisão + resgate no Telegram.'
+                },
+
+                // CATEGORIA: BASIC INFO (Gold R$ 30, Platinum R$ 45)
+                {
+                    id: 'prod-bi-gold-1',
+                    name: 'Cartão Gold • Basic Info',
+                    category: 'Basic Info',
+                    type: 'unidade',
+                    price: 30.00,
+                    stock: 30,
+                    desc: 'Nível Gold Basic Info rápido e acessível para uso direto.',
+                    details: '• Categoria: Basic Info\n• Nível: Gold\n• Inclusos: Número do cartão, validade, CVV e nome do titular\n• Entrega imediata.'
+                },
+                {
+                    id: 'prod-bi-gold-2',
+                    name: 'Cartão Gold Plus • Basic Info',
+                    category: 'Basic Info',
+                    type: 'unidade',
+                    price: 30.00,
+                    stock: 20,
+                    desc: 'Gold Plus Basic Info com entrega instantânea via código.',
+                    details: '• Categoria: Basic Info\n• Nível: Gold Plus\n• Inclusos: Dados básicos essenciais verificados.'
+                },
+                {
+                    id: 'prod-bi-plat-1',
+                    name: 'Cartão Platinum • Basic Info',
+                    category: 'Basic Info',
+                    type: 'unidade',
+                    price: 45.00,
+                    stock: 15,
+                    desc: 'Nível Platinum Basic Info com excelente custo-benefício.',
+                    details: '• Categoria: Basic Info\n• Nível: Platinum\n• Inclusos: Dados básicos do cartão Platinum pronto para resgate.'
+                },
+                {
+                    id: 'prod-bi-plat-2',
+                    name: 'Cartão Platinum Elite • Basic Info',
+                    category: 'Basic Info',
+                    type: 'unidade',
+                    price: 45.00,
+                    stock: 11,
+                    desc: 'Platinum Elite Basic Info conferido antes do envio.',
+                    details: '• Categoria: Basic Info\n• Nível: Platinum Elite\n• Inclusos: Dados básicos selecionados + código Telegram.'
+                },
+
+                // PACOTES
+                {
+                    id: 'prod-pkg-1',
+                    name: 'Pacote Trio Gold Full Info',
+                    category: 'Pacote',
+                    type: 'pacote',
+                    price: 95.00,
+                    stock: 7,
+                    desc: 'Combo promocional com 3 unidades Gold Full Info.',
+                    details: '• Categoria: Pacote\n• Conteúdo: 3x Cartões Gold Full Info\n• Economia garantida no lote fechado.'
+                },
+                {
+                    id: 'prod-pkg-2',
+                    name: 'Pacote Duplo Platinum Full Info',
+                    category: 'Pacote',
+                    type: 'pacote',
+                    price: 90.00,
+                    stock: 5,
+                    desc: 'Combo com 2 unidades Platinum Full Info verificadas.',
+                    details: '• Categoria: Pacote\n• Conteúdo: 2x Cartões Platinum Full Info\n• Resgate único no Telegram.'
+                }
+            ];
+        }
+
+        // ====================================================================
+        // ESTADO EM MEMÓRIA & SINCRONIZAÇÃO FIREBASE / LOCALSTORAGE
+        // ====================================================================
+        let db = null;
+        let isFirebaseConnected = false;
+        let lastPendingPixCount = -1;
+
+        let state = {
+            users: [],
+            products: [],
+            settings: {
+                telegram: '@drycard_suporte',
+                pixKey: 'diego.gomes.legal.br.cia@gmail.com',
+                pixHolder: 'Diego Gomes'
+            },
+            botConfig: { ...DEFAULT_BOT_SCRIPTS },
+            recargas: [],
+            purchaseNotifs: [],
+            recentSales: []
+        };
+
+        let authMode = 'login';
+        let currentUser = null;
+        let activeTab = 'dashboard';
+        let storeCategoryFilter = 'Todas';
+        let inventoryFilter = 'unidade';
+        let pendingPixAmount = 0;
+
+        function getActiveFirebaseConfig() {
+            try {
+                const override = JSON.parse(localStorage.getItem(STORAGE_KEYS.FB_OVERRIDE) || 'null');
+                if (override && override.apiKey && override.databaseURL) {
+                    return override;
+                }
+            } catch (e) {}
+            return firebaseConfig;
+        }
+
+        function hasValidFirebaseConfig(cfg) {
+            if (!cfg) return false;
+            const key = String(cfg.apiKey || '').trim();
+            const dbUrl = String(cfg.databaseURL || '').trim();
+            const proj = String(cfg.projectId || '').trim();
+            if (!key || key === 'SUA_API_KEY' || key.includes('SUA_')) return false;
+            if (!dbUrl || dbUrl.includes('SEU_PROJETO')) return false;
+            if (!proj || proj === 'SEU_PROJETO') return false;
+            return true;
+        }
+
+        function updateCloudStatusIndicators(connected, labelText = null) {
+            isFirebaseConnected = connected;
+            const text = labelText || (connected ? 'Firebase Conectado' : 'Modo Local');
+
+            const authDot = document.getElementById('auth-cloud-dot');
+            const authText = document.getElementById('auth-cloud-text');
+            const headDot = document.getElementById('header-cloud-dot');
+            const headText = document.getElementById('header-cloud-text');
+            const adminBadge = document.getElementById('admin-cloud-badge');
+
+            if (authDot && authText) {
+                authDot.className = `w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+                authText.textContent = text;
+            }
+            if (headDot && headText) {
+                headDot.className = `w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+                headText.textContent = text;
+            }
+            if (adminBadge) {
+                adminBadge.textContent = text;
+                adminBadge.className = connected
+                    ? 'px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold'
+                    : 'px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-300 text-xs font-bold';
+            }
+        }
+
+        function initLocalFallbackState() {
+            let users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+            const adminIdx = users.findIndex(u => u.username.toLowerCase() === 'admin');
+            if (adminIdx === -1) {
+                users.push({
+                    username: 'admin',
+                    password: 'nasser22',
+                    isAdmin: true,
+                    balance: 500.00,
+                    cart: [],
+                    inventory: []
+                });
+            } else {
+                users[adminIdx].password = 'nasser22';
+                users[adminIdx].isAdmin = true;
+            }
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+
+            if (!localStorage.getItem(STORAGE_KEYS.PRODUCTS)) {
+                localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(getDefaultCatalog()));
+            }
+            if (!localStorage.getItem(STORAGE_KEYS.BOT_SCRIPTS)) {
+                localStorage.setItem(STORAGE_KEYS.BOT_SCRIPTS, JSON.stringify(DEFAULT_BOT_SCRIPTS));
+            }
+            if (!localStorage.getItem(STORAGE_KEYS.SETTINGS)) {
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({
+                    telegram: '@drycard_suporte',
+                    pixKey: 'diego.gomes.legal.br.cia@gmail.com',
+                    pixHolder: 'Diego Gomes'
+                }));
+            }
+            if (!localStorage.getItem(STORAGE_KEYS.PIX_REQUESTS)) {
+                localStorage.setItem(STORAGE_KEYS.PIX_REQUESTS, JSON.stringify([]));
+            }
+            if (!localStorage.getItem(STORAGE_KEYS.PURCHASE_NOTIFS)) {
+                localStorage.setItem(STORAGE_KEYS.PURCHASE_NOTIFS, JSON.stringify([]));
+            }
+            if (!localStorage.getItem(STORAGE_KEYS.RECENT_SALES)) {
+                localStorage.setItem(STORAGE_KEYS.RECENT_SALES, JSON.stringify([
+                    { user: 'gaucho', product: 'Cartão Gold Full Info', price: 35.00, time: '1h' },
+                    { user: 'kauan_rj', product: 'Cartão Platinum Full Info', price: 50.00, time: '2h' },
+                    { user: 'mendes01', product: 'Cartão Black Full Info', price: 140.00, time: '4h' },
+                    { user: 'lucas_sp', product: 'Cartão Gold • Basic Info', price: 30.00, time: '6h' }
+                ]));
+            }
+
+            state.users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+            state.products = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRODUCTS) || '[]');
+            state.settings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}');
+            state.botConfig = { ...DEFAULT_BOT_SCRIPTS, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.BOT_SCRIPTS) || '{}') };
+            state.recargas = JSON.parse(localStorage.getItem(STORAGE_KEYS.PIX_REQUESTS) || '[]');
+            state.purchaseNotifs = JSON.parse(localStorage.getItem(STORAGE_KEYS.PURCHASE_NOTIFS) || '[]');
+            state.recentSales = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT_SALES) || '[]');
+        }
+
+        function normalizeArrayOrMap(raw) {
+            if (!raw) return [];
+            if (Array.isArray(raw)) return raw.filter(Boolean);
+            if (typeof raw === 'object') return Object.values(raw).filter(Boolean);
+            return [];
+        }
+
+        function normalizeUserObject(u) {
+            return {
+                username: u.username || 'usuario',
+                password: u.password || '',
+                isAdmin: Boolean(u.isAdmin || String(u.username || '').toLowerCase() === 'admin'),
+                balance: Number(u.balance || 0),
+                cart: normalizeArrayOrMap(u.cart),
+                inventory: normalizeArrayOrMap(u.inventory)
+            };
+        }
+
+        async function initFirebaseSync() {
+            const cfg = getActiveFirebaseConfig();
+            if (!hasValidFirebaseConfig(cfg)) {
+                updateCloudStatusIndicators(false, 'Modo Local');
+                return;
+            }
+
+            try {
+                updateCloudStatusIndicators(false, 'Conectando...');
+                const existingApps = getApps();
+                for (const appInstance of existingApps) {
+                    await deleteApp(appInstance);
+                }
+
+                const app = initializeApp(cfg);
+                db = getDatabase(app);
+
+                const rootRef = ref(db, 'drycard');
+                const snap = await get(rootRef);
+
+                if (!snap.exists()) {
+                    // Inicializar estrutura inicial no Firebase pela primeira vez
+                    await set(rootRef, {
+                        usuarios: state.users,
+                        produtos: state.products,
+                        settings: state.settings,
+                        botConfig: state.botConfig,
+                        recargas: state.recargas,
+                        purchaseNotifs: state.purchaseNotifs,
+                        recentSales: state.recentSales
+                    });
+                }
+
+                // Escutar alterações em tempo real de todos os nós do Firebase
+                onValue(rootRef, (snapshot) => {
+                    const data = snapshot.val() || {};
+                    updateCloudStatusIndicators(true, 'Firebase Conectado');
+
+                    const rawUsers = normalizeArrayOrMap(data.usuarios).map(normalizeUserObject);
+                    const hasAdmin = rawUsers.some(u => u.username.toLowerCase() === 'admin');
+                    if (!hasAdmin) {
+                        rawUsers.push({
+                            username: 'admin',
+                            password: 'nasser22',
+                            isAdmin: true,
+                            balance: 500.00,
+                            cart: [],
+                            inventory: []
+                        });
+                    }
+                    state.users = rawUsers;
+                    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
+
+                    if (data.produtos !== undefined) {
+                        state.products = normalizeArrayOrMap(data.produtos);
+                        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(state.products));
+                    }
+
+                    if (data.settings) {
+                        state.settings = { ...state.settings, ...data.settings };
+                        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+                    }
+
+                    if (data.botConfig) {
+                        state.botConfig = { ...DEFAULT_BOT_SCRIPTS, ...data.botConfig };
+                        localStorage.setItem(STORAGE_KEYS.BOT_SCRIPTS, JSON.stringify(state.botConfig));
+                    }
+
+                    state.recargas = normalizeArrayOrMap(data.recargas);
+                    localStorage.setItem(STORAGE_KEYS.PIX_REQUESTS, JSON.stringify(state.recargas));
+
+                    state.purchaseNotifs = normalizeArrayOrMap(data.purchaseNotifs);
+                    localStorage.setItem(STORAGE_KEYS.PURCHASE_NOTIFS, JSON.stringify(state.purchaseNotifs));
+
+                    if (data.recentSales) {
+                        state.recentSales = normalizeArrayOrMap(data.recentSales);
+                        localStorage.setItem(STORAGE_KEYS.RECENT_SALES, JSON.stringify(state.recentSales));
+                    }
+
+                    // Notificar Admin em tempo real caso chegue novo PIX pendente
+                    const pendingNow = state.recargas.filter(r => r.status === 'pendente').length;
+                    if (currentUser && (currentUser.isAdmin || currentUser.username.toLowerCase() === 'admin')) {
+                        if (lastPendingPixCount !== -1 && pendingNow > lastPendingPixCount) {
+                            showToast(`Nova confirmação de PIX recebida! Verifique no Painel Admin.`, 'info');
+                        }
+                    }
+                    lastPendingPixCount = pendingNow;
+
+                    if (currentUser) {
+                        updateAllUI();
+                        if (activeTab === 'loja') renderStore();
+                        if (activeTab === 'pacotes') renderPackages();
+                        if (activeTab === 'inventario') renderInventory();
+                        if (activeTab === 'carrinho') renderCart();
+                        if (activeTab === 'admin') renderAdminPanel();
+                    }
+                }, (error) => {
+                    console.error('Erro na escuta em tempo real do Firebase:', error);
+                    updateCloudStatusIndicators(false, 'Erro Firebase (Local)');
+                });
+            } catch (err) {
+                console.error('Falha ao inicializar Firebase:', err);
+                updateCloudStatusIndicators(false, 'Modo Local');
+            }
+        }
+
+        // Helpers de Leitura & Escrita Sincronizada (Firebase + LocalStorage)
+        function getUsers() {
+            return state.users;
+        }
+        function saveUsers(users) {
+            state.users = users.map(normalizeUserObject);
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/usuarios'), state.users).catch(console.error);
+            }
+        }
+
+        function getProducts() {
+            return state.products;
+        }
+        function saveProducts(products) {
+            state.products = products;
+            localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(state.products));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/produtos'), state.products).catch(console.error);
+            }
+        }
+
+        function getSettings() {
+            return state.settings;
+        }
+        function saveSettings(settings) {
+            state.settings = settings;
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/settings'), state.settings).catch(console.error);
+            }
+        }
+
+        function getBotScripts() {
+            return { ...DEFAULT_BOT_SCRIPTS, ...state.botConfig };
+        }
+        function saveBotScripts(scripts) {
+            state.botConfig = scripts;
+            localStorage.setItem(STORAGE_KEYS.BOT_SCRIPTS, JSON.stringify(state.botConfig));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/botConfig'), state.botConfig).catch(console.error);
+            }
+        }
+
+        function getPixRequests() {
+            return state.recargas;
+        }
+        function savePixRequests(reqs) {
+            state.recargas = reqs;
+            localStorage.setItem(STORAGE_KEYS.PIX_REQUESTS, JSON.stringify(state.recargas));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/recargas'), state.recargas).catch(console.error);
+            }
+        }
+
+        function getPurchaseNotifs() {
+            return state.purchaseNotifs;
+        }
+        function savePurchaseNotifs(notifs) {
+            state.purchaseNotifs = notifs;
+            localStorage.setItem(STORAGE_KEYS.PURCHASE_NOTIFS, JSON.stringify(state.purchaseNotifs));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/purchaseNotifs'), state.purchaseNotifs).catch(console.error);
+            }
+        }
+
+        function getRecentSales() {
+            return state.recentSales;
+        }
+        function saveRecentSales(sales) {
+            state.recentSales = sales;
+            localStorage.setItem(STORAGE_KEYS.RECENT_SALES, JSON.stringify(state.recentSales));
+            if (isFirebaseConnected && db) {
+                set(ref(db, 'drycard/recentSales'), state.recentSales).catch(console.error);
+            }
+        }
+
+        function syncCurrentUser() {
+            if (!currentUser) return;
+            const users = [...getUsers()];
+            const idx = users.findIndex(u => u.username.toLowerCase() === currentUser.username.toLowerCase());
+            if (idx !== -1) {
+                users[idx] = normalizeUserObject(currentUser);
+                saveUsers(users);
+            }
+        }
+
+        function formatBRL(val) {
+            return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function escapeHTML(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // ====================================================================
+        // NOTIFICAÇÕES TOAST & CLIPBOARD
+        // ====================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-[#0b192c] border-emerald-500/60 text-emerald-200',
+                error: 'bg-[#1f0d12] border-red-500/60 text-red-200',
+                info: 'bg-[#0a192f] border-blue-500/60 text-blue-100'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2.5 fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full shrink-0 ${type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-red-400' : 'bg-blue-400'}"></span>
+                <span>${escapeHTML(message)}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3400);
+        }
+
+        function copyToClipboard(text, successMsg = 'Copiado com sucesso!') {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (e) {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        // ====================================================================
+        // AUTENTICAÇÃO (Login / Criar Conta com User + Senha)
+        // ====================================================================
+        function openAuthForm(mode) {
+            authMode = mode;
+            document.getElementById('auth-choice-buttons').classList.add('hidden');
+            document.getElementById('auth-form').classList.remove('hidden');
+            updateAuthFormLabels();
+            document.getElementById('auth-username').focus();
+        }
+
+        function closeAuthForm() {
+            document.getElementById('auth-form').classList.add('hidden');
+            document.getElementById('auth-choice-buttons').classList.remove('hidden');
+            document.getElementById('auth-username').value = '';
+            document.getElementById('auth-password').value = '';
+        }
+
+        function toggleAuthMode() {
+            authMode = authMode === 'login' ? 'register' : 'login';
+            updateAuthFormLabels();
+        }
+
+        function updateAuthFormLabels() {
+            const title = document.getElementById('auth-form-title');
+            const btn = document.getElementById('auth-submit-btn');
+            const sw = document.getElementById('auth-switch-mode');
+            if (authMode === 'login') {
+                title.textContent = 'Fazer Login';
+                btn.textContent = 'Entrar na Conta';
+                sw.textContent = 'Não tem conta? Criar agora';
+            } else {
+                title.textContent = 'Criar Nova Conta';
+                btn.textContent = 'Salvar Conta e Entrar';
+                sw.textContent = 'Já possui conta? Fazer Login';
+            }
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const usernameRaw = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value;
+
+            if (usernameRaw.length < 2) {
+                showToast('O usuário deve ter pelo menos 2 caracteres.', 'error');
+                return;
+            }
+            if (password.length < 3) {
+                showToast('A senha deve ter pelo menos 3 caracteres.', 'error');
+                return;
+            }
+
+            const users = [...getUsers()];
+            const existing = users.find(u => u.username.toLowerCase() === usernameRaw.toLowerCase());
+
+            if (authMode === 'register') {
+                if (existing) {
+                    showToast('Este user já está em uso. Escolha outro ou faça login.', 'error');
+                    return;
+                }
+                const newUser = {
+                    username: usernameRaw,
+                    password: password,
+                    isAdmin: false,
+                    balance: 0.00,
+                    cart: [],
+                    inventory: []
+                };
+                users.push(newUser);
+                saveUsers(users);
+                loginUser(newUser);
+                showToast(`Conta "${usernameRaw}" criada com sucesso!`, 'success');
+            } else {
+                if (!existing || existing.password !== password) {
+                    showToast('Usuário ou senha incorretos.', 'error');
+                    return;
+                }
+                loginUser(existing);
+                showToast(`Bem-vindo de volta, ${existing.username}!`, 'success');
+            }
+        }
+
+        function loginUser(userObj) {
+            currentUser = normalizeUserObject(userObj);
+            localStorage.setItem(STORAGE_KEYS.SESSION, currentUser.username);
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+
+            const adminNavBtn = document.getElementById('nav-btn-admin');
+            if (currentUser.isAdmin || currentUser.username.toLowerCase() === 'admin') {
+                adminNavBtn.classList.remove('hidden');
+            } else {
+                adminNavBtn.classList.add('hidden');
+            }
+
+            updateAllUI();
+            switchTab('dashboard');
+
+            if (currentUser.isAdmin || currentUser.username.toLowerCase() === 'admin') {
+                const pendingCount = getPixRequests().filter(r => r.status === 'pendente').length;
+                lastPendingPixCount = pendingCount;
+                if (pendingCount > 0) {
+                    showToast(`Atenção Admin: ${pendingCount} confirmação(ões) de PIX aguardando verificação!`, 'info');
+                }
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            closeAuthForm();
+            showToast('Você saiu da conta.', 'info');
+        }
+
+        // ====================================================================
+        // NAVEGAÇÃO ENTRE ABAS E SININHO DE NOTIFICAÇÕES
+        // ====================================================================
+        function handleBellClick() {
+            if (!currentUser) return;
+            const isAdmin = currentUser.isAdmin || currentUser.username.toLowerCase() === 'admin';
+            if (isAdmin) {
+                switchTab('admin');
+                showToast('Exibindo notificações de recargas PIX e compras concluídas.', 'info');
+            } else {
+                switchTab('dashboard');
+                const myReqs = getPixRequests().filter(r => r.user.toLowerCase() === currentUser.username.toLowerCase());
+                if (myReqs.length > 0) {
+                    showToast(`Você possui ${myReqs.length} solicitação(ões) de recarga PIX registrada(s).`, 'info');
+                } else {
+                    showToast('Nenhuma notificação nova no momento.', 'info');
+                }
+            }
+        }
+
+        function switchTab(tabName) {
+            activeTab = tabName;
+            const views = ['dashboard', 'loja', 'pacotes', 'inventario', 'carrinho', 'admin'];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) {
+                    if (v === tabName) el.classList.remove('hidden');
+                    else el.classList.add('hidden');
+                }
+            });
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.remove('text-zinc-500');
+                    btn.classList.add('text-blue-500');
+                } else {
+                    btn.classList.remove('text-blue-500');
+                    btn.classList.add('text-zinc-500');
+                }
+            });
+
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'loja') renderStore();
+            if (tabName === 'pacotes') renderPackages();
+            if (tabName === 'inventario') renderInventory();
+            if (tabName === 'carrinho') renderCart();
+            if (tabName === 'admin') renderAdminPanel();
+        }
+
+        function updateAllUI() {
+            if (!currentUser) return;
+
+            const freshUser = getUsers().find(u => u.username.toLowerCase() === currentUser.username.toLowerCase());
+            if (freshUser) {
+                currentUser = normalizeUserObject(freshUser);
+            }
+
+            document.getElementById('header-balance').textContent = formatBRL(currentUser.balance);
+            document.getElementById('dash-username').textContent = currentUser.username;
+            document.getElementById('dash-avatar').textContent = currentUser.username.charAt(0).toUpperCase();
+            document.getElementById('inv-username').textContent = currentUser.username;
+            document.getElementById('inv-avatar').textContent = currentUser.username.charAt(0).toUpperCase();
+            document.getElementById('inv-balance').textContent = formatBRL(currentUser.balance);
+
+            const totalStock = getProducts().reduce((acc, p) => acc + Number(p.stock || 0), 0);
+            document.getElementById('dash-available-count').textContent = `${totalStock} itens em estoque`;
+
+            const cartCount = (currentUser.cart || []).reduce((acc, item) => acc + Number(item.qty || 0), 0);
+            const badge = document.getElementById('nav-cart-badge');
+            const aiChatBadge = document.getElementById('ai-chat-cart-count');
+            if (aiChatBadge) aiChatBadge.textContent = cartCount;
+
+            if (cartCount > 0) {
+                badge.textContent = cartCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            const isAdmin = currentUser.isAdmin || currentUser.username.toLowerCase() === 'admin';
+            const pixReqs = getPixRequests();
+            const pendingPix = pixReqs.filter(r => r.status === 'pendente');
+            const unreadPurchases = getPurchaseNotifs().filter(n => !n.readByAdmin);
+
+            const headerNotifBadge = document.getElementById('header-notif-badge');
+            const navAdminBadge = document.getElementById('nav-admin-badge');
+            const adminBanner = document.getElementById('admin-alert-banner');
+            const adminAlertText = document.getElementById('admin-alert-text');
+
+            if (isAdmin) {
+                const totalAlerts = pendingPix.length + unreadPurchases.length;
+                if (totalAlerts > 0) {
+                    headerNotifBadge.textContent = totalAlerts;
+                    headerNotifBadge.classList.remove('hidden');
+                    navAdminBadge.textContent = totalAlerts;
+                    navAdminBadge.classList.remove('hidden');
+
+                    adminBanner.classList.remove('hidden');
+                    adminAlertText.textContent = `Você tem ${pendingPix.length} PIX pendente(s) para verificar e ${unreadPurchases.length} nova(s) compra(s) concluída(s)!`;
+                } else {
+                    headerNotifBadge.classList.add('hidden');
+                    navAdminBadge.classList.add('hidden');
+                    adminBanner.classList.add('hidden');
+                }
+            } else {
+                const myPending = pendingPix.filter(r => r.user.toLowerCase() === currentUser.username.toLowerCase()).length;
+                if (myPending > 0) {
+                    headerNotifBadge.textContent = myPending;
+                    headerNotifBadge.classList.remove('hidden');
+                } else {
+                    headerNotifBadge.classList.add('hidden');
+                }
+                adminBanner.classList.add('hidden');
+            }
+
+            renderDashboard();
+        }
+
+        // ====================================================================
+        // RENDERIZAÇÃO: DASHBOARD
+        // ====================================================================
+        function renderDashboard() {
+            if (!currentUser) return;
+            const inv = currentUser.inventory || [];
+            const totalPurchases = inv.length;
+            const totalSpent = inv.reduce((sum, item) => sum + Number(item.price), 0);
+            const avgTicket = totalPurchases > 0 ? totalSpent / totalPurchases : 0;
+
+            document.getElementById('stat-balance').textContent = formatBRL(currentUser.balance);
+            document.getElementById('stat-purchases').textContent = totalPurchases;
+            document.getElementById('stat-spent').textContent = formatBRL(totalSpent);
+            document.getElementById('stat-ticket').textContent = formatBRL(avgTicket);
+
+            const myPixReqs = getPixRequests().filter(r => r.user.toLowerCase() === currentUser.username.toLowerCase());
+            const pixHistCard = document.getElementById('user-pix-history-card');
+            const pixHistList = document.getElementById('user-pix-history-list');
+
+            if (myPixReqs.length > 0) {
+                pixHistCard.classList.remove('hidden');
+                pixHistList.innerHTML = myPixReqs.slice().reverse().map(req => {
+                    const statusStyle = req.status === 'aprovado'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : req.status === 'recusado'
+                        ? 'bg-red-500/15 border-red-500/40 text-red-300'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+                    const statusLabel = req.status === 'aprovado' ? 'Aprovado' : req.status === 'recusado' ? 'Recusado' : 'Aguardando conferência';
+
+                    return `
+                        <div class="p-3 rounded-xl bg-[#0b0c10] border border-zinc-800 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-white">${formatBRL(req.valor)} • <span class="text-zinc-400 font-normal">Pagador: ${escapeHTML(req.nomePix)}</span></div>
+                                <div class="text-[11px] text-zinc-500 mt-0.5">${escapeHTML(req.date)}</div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full border text-[10px] font-bold ${statusStyle}">
+                                ${statusLabel}
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                pixHistCard.classList.add('hidden');
+            }
+
+            const searchQuery = (document.getElementById('dash-search-purchases')?.value || '').toLowerCase();
+            const filtered = inv.filter(i => i.name.toLowerCase().includes(searchQuery) || i.code.toLowerCase().includes(searchQuery));
+            const listEl = document.getElementById('dash-purchases-list');
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="py-8 flex flex-col items-center justify-center text-center">
+                        <div class="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-600 mb-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+                        </div>
+                        <p class="text-xs text-zinc-500 mb-3">Nenhuma compra ainda.</p>
+                        <button type="button" onclick="switchTab('loja')" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition">
+                            Explorar Loja
+                        </button>
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = `
+                    <div class="space-y-2.5">
+                        ${filtered.slice().reverse().map(item => `
+                            <div class="p-3 rounded-xl bg-[#0b0c10] border border-zinc-800/90 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-white truncate">${escapeHTML(item.name)}</div>
+                                    <div class="text-[11px] font-mono text-blue-400 mt-0.5 truncate">${escapeHTML(item.code)}</div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-xs font-bold text-zinc-300">${formatBRL(item.price)}</span>
+                                    <button type="button" onclick="copyToClipboard('${escapeHTML(item.code)}', 'Código copiado! Envie no Telegram.')" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-[11px] font-semibold transition">
+                                        Copiar
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            const sales = getRecentSales();
+            const feedEl = document.getElementById('recent-sales-feed');
+            feedEl.innerHTML = sales.slice(0, 6).map(s => `
+                <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 h-8 rounded-full bg-[#181a22] border border-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-300 uppercase shrink-0">
+                            ${escapeHTML(s.user.charAt(0))}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">${escapeHTML(s.user)}</div>
+                            <div class="text-[11px] text-zinc-500 truncate">${escapeHTML(s.product)}</div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-xs font-extrabold text-blue-400">${formatBRL(s.price)}</div>
+                        <div class="text-[10px] text-zinc-600">${escapeHTML(s.time)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ====================================================================
+        // RENDERIZAÇÃO: LOJA & PACOTES
+        // ====================================================================
+        function setStoreCategoryFilter(category) {
+            storeCategoryFilter = category;
+            document.querySelectorAll('.store-cat-btn').forEach(btn => {
+                if (btn.dataset.cat === category) {
+                    btn.className = 'store-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-blue-600 text-white shadow-md shadow-blue-900/40 transition';
+                } else {
+                    btn.className = 'store-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-[#181a22] text-zinc-400 hover:text-white border border-zinc-800 transition';
+                }
+            });
+            renderStore();
+        }
+
+        function getCategoryBadgeClasses(cat) {
+            if (cat === 'Full Info') return 'bg-blue-500/15 border-blue-400/40 text-blue-300';
+            if (cat === 'Basic Info') return 'bg-cyan-500/15 border-cyan-400/40 text-cyan-300';
+            if (cat === 'Dados Auxiliares') return 'bg-indigo-500/15 border-indigo-400/40 text-indigo-300';
+            return 'bg-sky-500/15 border-sky-400/40 text-sky-300';
+        }
+
+        function renderStore() {
+            const query = (document.getElementById('loja-search')?.value || '').toLowerCase();
+            const products = getProducts().filter(p => {
+                const isStoreItem = p.category !== 'Pacote' && p.type !== 'pacote';
+                const matchesCat = storeCategoryFilter === 'Todas' || p.category === storeCategoryFilter;
+                const matchesSearch = p.name.toLowerCase().includes(query) || p.desc.toLowerCase().includes(query);
+                return isStoreItem && matchesCat && matchesSearch;
+            });
+
+            const grid = document.getElementById('loja-grid');
+            if (products.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-[#111217] border border-zinc-800 rounded-2xl p-8 text-center text-xs text-zinc-500">Nenhum produto encontrado nesta categoria no momento.</div>`;
+                return;
+            }
+
+            grid.innerHTML = products.map(p => renderProductCardHTML(p)).join('');
+        }
+
+        function renderPackages() {
+            const query = (document.getElementById('pacotes-search')?.value || '').toLowerCase();
+            const packages = getProducts().filter(p => (p.category === 'Pacote' || p.type === 'pacote') && (p.name.toLowerCase().includes(query) || p.desc.toLowerCase().includes(query)));
+
+            const grid = document.getElementById('pacotes-grid');
+            if (packages.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-[#111217] border border-zinc-800 rounded-2xl p-8 text-center text-xs text-zinc-500">Nenhum pacote disponível no momento.</div>`;
+                return;
+            }
+
+            grid.innerHTML = packages.map(p => renderProductCardHTML(p)).join('');
+        }
+
+        function renderProductCardHTML(p) {
+            const outOfStock = Number(p.stock) <= 0;
+            const catLabel = p.category || 'Full Info';
+            const badgeStyle = getCategoryBadgeClasses(catLabel);
+
+            return `
+                <div class="bg-[#111217] border border-zinc-800/90 hover:border-blue-500/40 rounded-2xl p-4 flex flex-col justify-between transition group">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badgeStyle}">
+                                ${escapeHTML(catLabel)}
+                            </span>
+                            <span class="text-[11px] font-semibold ${outOfStock ? 'text-red-400' : 'text-emerald-400'}">
+                                ${outOfStock ? 'Esgotado' : `${p.stock} em estoque`}
+                            </span>
+                        </div>
+                        <h3 class="text-sm font-extrabold text-white group-hover:text-blue-400 transition">${escapeHTML(p.name)}</h3>
+                        <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed line-clamp-2">${escapeHTML(p.desc)}</p>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-zinc-800/80 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[10px] text-zinc-500 block">Valor</span>
+                                <span class="text-base font-black text-white">${formatBRL(p.price)}</span>
+                            </div>
+                            <button type="button" onclick="openProductDetailsModal('${p.id}')" class="px-3 py-1.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700/80 text-blue-300 font-semibold text-[11px] transition">
+                                Ver Detalhes
+                            </button>
+                        </div>
+
+                        <button type="button" ${outOfStock ? 'disabled' : ''} onclick="addToCart('${p.id}')" class="w-full py-2.5 px-3.5 rounded-xl ${outOfStock ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-900/30'} font-bold text-xs transition flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                            ${outOfStock ? 'Indisponível' : 'Adicionar ao Carrinho'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ====================================================================
+        // MODAL DE DETALHES COMPLETOS DO PRODUTO
+        // ====================================================================
+        function openProductDetailsModal(productId) {
+            const product = getProducts().find(p => p.id === productId);
+            if (!product) return;
+
+            document.getElementById('detail-modal-category').textContent = product.category || 'Produto';
+            document.getElementById('detail-modal-name').textContent = product.name;
+            document.getElementById('detail-modal-price').textContent = formatBRL(product.price);
+
+            const stockEl = document.getElementById('detail-modal-stock');
+            const outOfStock = Number(product.stock) <= 0;
+            stockEl.textContent = outOfStock ? 'Produto esgotado no momento' : `Estoque disponível: ${product.stock} unidade(s)`;
+            stockEl.className = `text-xs font-semibold mt-0.5 ${outOfStock ? 'text-red-400' : 'text-emerald-400'}`;
+
+            document.getElementById('detail-modal-fulltext').textContent = product.details || product.desc;
+
+            const addBtn = document.getElementById('detail-modal-add-btn');
+            addBtn.disabled = outOfStock;
+            addBtn.onclick = () => {
+                addToCart(product.id);
+                closeProductDetailsModal();
+            };
+
+            document.getElementById('product-details-modal').classList.remove('hidden');
+        }
+
+        function closeProductDetailsModal() {
+            document.getElementById('product-details-modal').classList.add('hidden');
+        }
+
+        // ====================================================================
+        // ASSISTENTE DE VENDAS INTERATIVO: "MANO DRY IA"
+        // ====================================================================
+        function openAiChat() {
+            document.getElementById('ai-chat-modal').classList.remove('hidden');
+            const container = document.getElementById('ai-chat-messages');
+            if (container.children.length === 0) {
+                resetAiChat();
+            }
+            updateAllUI();
+        }
+
+        function closeAiChat() {
+            document.getElementById('ai-chat-modal').classList.add('hidden');
+        }
+
+        function resetAiChat() {
+            const container = document.getElementById('ai-chat-messages');
+            container.innerHTML = '';
+            const scripts = getBotScripts();
+            appendBotMessage(scripts.welcome, true);
+        }
+
+        function appendUserChatBubble(text) {
+            const container = document.getElementById('ai-chat-messages');
+            const div = document.createElement('div');
+            div.className = 'flex justify-end fade-in';
+            div.innerHTML = `
+                <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-blue-600 text-white text-xs font-semibold shadow-md">
+                    ${escapeHTML(text)}
+                </div>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendBotMessage(text, showCategoryButtons = false, categoryProducts = null) {
+            const container = document.getElementById('ai-chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex flex-col items-start gap-2.5 fade-in';
+
+            let categoryButtonsHTML = '';
+            if (showCategoryButtons) {
+                categoryButtonsHTML = `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full mt-1">
+                        <button type="button" onclick="handleAiCategorySelect('Full Info')" class="py-2.5 px-3 rounded-xl bg-[#0a192f] hover:bg-blue-700 border border-blue-500/50 text-blue-200 hover:text-white font-bold text-xs transition text-center shadow-sm">
+                            Full Info
+                        </button>
+                        <button type="button" onclick="handleAiCategorySelect('Basic Info')" class="py-2.5 px-3 rounded-xl bg-[#0a192f] hover:bg-blue-700 border border-cyan-500/50 text-cyan-200 hover:text-white font-bold text-xs transition text-center shadow-sm">
+                            Basic Info
+                        </button>
+                        <button type="button" onclick="handleAiCategorySelect('Dados Auxiliares')" class="py-2.5 px-3 rounded-xl bg-[#0a192f] hover:bg-blue-700 border border-indigo-500/50 text-indigo-200 hover:text-white font-bold text-xs transition text-center shadow-sm">
+                            Dados Auxiliares
+                        </button>
+                    </div>
+                `;
+            }
+
+            let productsHTML = '';
+            if (Array.isArray(categoryProducts) && categoryProducts.length > 0) {
+                productsHTML = `
+                    <div class="w-full space-y-2.5 mt-1">
+                        ${categoryProducts.map(prod => `
+                            <div class="p-3.5 rounded-2xl bg-[#11131b] border border-blue-500/35 space-y-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span class="text-[10px] font-bold uppercase text-blue-400">${escapeHTML(prod.category)} • ${prod.stock} em estoque</span>
+                                        <h4 class="text-xs font-extrabold text-white mt-0.5">${escapeHTML(prod.name)}</h4>
+                                    </div>
+                                    <span class="text-sm font-black text-emerald-400 shrink-0">${formatBRL(prod.price)}</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-300 leading-relaxed whitespace-pre-line bg-[#090a0f] p-2.5 rounded-xl border border-zinc-800/80">${escapeHTML(prod.details || prod.desc)}</p>
+                                <div class="flex items-center gap-2 pt-0.5">
+                                    <button type="button" onclick="handleAiAddToCart('${prod.id}')" class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] transition flex items-center justify-center gap-1.5">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                                        Adicionar ao Carrinho
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            wrapper.innerHTML = `
+                <div class="flex items-start gap-2.5 max-w-[94%]">
+                    <div class="w-7 h-7 rounded-lg bg-[#0a192f] border border-blue-500/40 flex items-center justify-center text-[10px] font-black text-blue-300 shrink-0 mt-0.5">
+                        DRY
+                    </div>
+                    <div class="flex-1 space-y-2">
+                        <div class="px-4 py-3 rounded-2xl rounded-tl-sm bg-[#121520] border border-zinc-800 text-xs text-zinc-100 leading-relaxed">
+                            ${escapeHTML(text)}
+                        </div>
+                        ${categoryButtonsHTML}
+                        ${productsHTML}
+                    </div>
+                </div>
+            `;
+
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleAiCategorySelect(categoryName) {
+            appendUserChatBubble(`Quero ver: ${categoryName}`);
+            const scripts = getBotScripts();
+            const inStockProducts = getProducts().filter(p => p.category === categoryName && Number(p.stock) > 0);
+
+            if (inStockProducts.length === 0) {
+                appendBotMessage(scripts.emptyCategory, true);
+                return;
+            }
+
+            let introMsg = scripts.fullInfo;
+            if (categoryName === 'Basic Info') introMsg = scripts.basicInfo;
+            if (categoryName === 'Dados Auxiliares') introMsg = scripts.dadosAuxiliares;
+
+            appendBotMessage(introMsg, false, inStockProducts);
+        }
+
+        function handleAiAddToCart(productId) {
+            const added = addToCart(productId);
+            if (added) {
+                const scripts = getBotScripts();
+                appendBotMessage(scripts.addedToCart, true);
+            }
+        }
+
+        // ====================================================================
+        // CARRINHO E FINALIZAÇÃO DE COMPRA (SINCRONIZADO COM FIREBASE)
+        // ====================================================================
+        function addToCart(productId) {
+            const products = getProducts();
+            const product = products.find(p => p.id === productId);
+            if (!product || Number(product.stock) <= 0) {
+                showToast('Produto sem estoque no momento.', 'error');
+                return false;
+            }
+
+            const totalQty = (currentUser.cart || []).reduce((acc, i) => acc + i.qty, 0);
+            if (totalQty >= 5) {
+                showToast('Limite máximo de 5 itens por carrinho atingido.', 'error');
+                return false;
+            }
+
+            const existingItem = currentUser.cart.find(i => i.productId === productId);
+            if (existingItem) {
+                if (existingItem.qty + 1 > product.stock) {
+                    showToast('Quantidade máxima em estoque atingida.', 'error');
+                    return false;
+                }
+                existingItem.qty += 1;
+            } else {
+                currentUser.cart.push({ productId, qty: 1 });
+            }
+
+            syncCurrentUser();
+            updateAllUI();
+            showToast(`"${product.name}" adicionado ao carrinho!`, 'success');
+            return true;
+        }
+
+        function removeFromCart(productId) {
+            currentUser.cart = currentUser.cart.filter(i => i.productId !== productId);
+            syncCurrentUser();
+            updateAllUI();
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-content');
+            const cart = currentUser.cart || [];
+            const products = getProducts();
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="py-10 flex flex-col items-center justify-center text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-blue-950/60 border border-blue-500/30 flex items-center justify-center text-blue-400 mb-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        </div>
+                        <h3 class="text-base font-extrabold text-white">Seu carrinho está vazio</h3>
+                        <p class="text-xs text-zinc-500 mt-1 mb-5">Adicione itens da loja ou converse com o Mano DRY IA para montar seu pedido.</p>
+                        <div class="flex flex-wrap items-center justify-center gap-2.5">
+                            <button type="button" onclick="switchTab('loja')" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition flex items-center gap-1.5">
+                                Ver Loja
+                            </button>
+                            <button type="button" onclick="openAiChat()" class="px-4 py-2.5 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 font-semibold text-xs transition flex items-center gap-1.5">
+                                Comprar via IA
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            let subtotal = 0;
+            const rowsHTML = cart.map(item => {
+                const prod = products.find(p => p.id === item.productId);
+                if (!prod) return '';
+                const lineTotal = prod.price * item.qty;
+                subtotal += lineTotal;
+                return `
+                    <div class="p-3.5 rounded-xl bg-[#0b0c10] border border-zinc-800 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">${escapeHTML(prod.name)}</div>
+                            <div class="text-[11px] text-zinc-500">${escapeHTML(prod.category || 'Loja')} • Qtd: ${item.qty} × ${formatBRL(prod.price)}</div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="text-xs font-extrabold text-blue-400">${formatBRL(lineTotal)}</span>
+                            <button type="button" onclick="removeFromCart('${prod.id}')" class="p-1.5 rounded-lg bg-red-950/30 hover:bg-red-900/50 text-red-400 transition" title="Remover">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const hasEnoughBalance = currentUser.balance >= subtotal;
+
+            container.innerHTML = `
+                <div class="space-y-3">
+                    ${rowsHTML}
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs text-zinc-400 block">Total do Pedido</span>
+                        <span class="text-2xl font-black text-white">${formatBRL(subtotal)}</span>
+                        <span class="text-[11px] ${hasEnoughBalance ? 'text-emerald-400' : 'text-red-400'} block mt-0.5">
+                            Seu saldo: ${formatBRL(currentUser.balance)} ${hasEnoughBalance ? '(Suficiente)' : '(Saldo insuficiente)'}
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        ${!hasEnoughBalance ? `
+                            <button type="button" onclick="openPixModal()" class="px-4 py-3 rounded-xl bg-[#181a22] hover:bg-zinc-800 border border-blue-500/40 text-blue-300 font-bold text-xs transition">
+                                Recarregar Saldo PIX
+                            </button>
+                        ` : ''}
+                        <button type="button" onclick="checkoutCart()" class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition">
+                            Finalizar Compra
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateRedeemCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const part = (len) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+            return `DRY-${part(4)}-${part(4)}`;
+        }
+
+        function checkoutCart() {
+            const cart = currentUser.cart || [];
+            if (cart.length === 0) return;
+
+            const products = [...getProducts()];
+            let total = 0;
+
+            for (const item of cart) {
+                const prod = products.find(p => p.id === item.productId);
+                if (!prod || prod.stock < item.qty) {
+                    showToast(`Estoque insuficiente para "${prod ? prod.name : 'item'}".`, 'error');
+                    return;
+                }
+                total += prod.price * item.qty;
+            }
+
+            if (currentUser.balance < total) {
+                showToast('Saldo insuficiente! Faça uma recarga via PIX.', 'error');
+                openPixModal();
+                return;
+            }
+
+            currentUser.balance = Number((currentUser.balance - total).toFixed(2));
+            const newCodes = [];
+            const recentSales = [...getRecentSales()];
+            const purchaseNotifs = [...getPurchaseNotifs()];
+            const nowStr = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+            for (const item of cart) {
+                const prod = products.find(p => p.id === item.productId);
+                prod.stock -= item.qty;
+
+                for (let q = 0; q < item.qty; q++) {
+                    const code = generateRedeemCode();
+                    const entry = {
+                        id: 'inv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                        productId: prod.id,
+                        name: prod.name,
+                        category: prod.category || 'Full Info',
+                        type: prod.type || (prod.category === 'Pacote' ? 'pacote' : 'unidade'),
+                        price: prod.price,
+                        code: code,
+                        details: prod.details || prod.desc || '',
+                        date: nowStr
+                    };
+                    currentUser.inventory.push(entry);
+                    newCodes.push(entry);
+
+                    recentSales.unshift({
+                        user: currentUser.username,
+                        product: prod.name,
+                        price: prod.price,
+                        time: 'Agora'
+                    });
+
+                    purchaseNotifs.unshift({
+                        id: 'pnotif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                        buyer: currentUser.username,
+                        product: prod.name,
+                        category: prod.category || 'Full Info',
+                        price: prod.price,
+                        code: code,
+                        date: nowStr,
+                        readByAdmin: false
+                    });
+                }
+            }
+
+            saveProducts(products);
+            saveRecentSales(recentSales.slice(0, 15));
+            savePurchaseNotifs(purchaseNotifs.slice(0, 40));
+            currentUser.cart = [];
+            syncCurrentUser();
+            updateAllUI();
+            renderCart();
+
+            openPurchaseSuccessModal(newCodes);
+        }
+
+        function openPurchaseSuccessModal(codes) {
+            const settings = getSettings();
+            const tgHandle = settings.telegram || '@drycard_suporte';
+            const cleanTg = tgHandle.replace('@', '');
+
+            document.getElementById('modal-telegram-handle').textContent = tgHandle;
+            document.getElementById('modal-telegram-link').href = `https://t.me/${cleanTg}`;
+
+            const container = document.getElementById('purchased-codes-container');
+            container.innerHTML = codes.map(c => `
+                <div class="p-3 rounded-xl bg-[#090a0f] border border-blue-500/30 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[11px] text-zinc-400">${escapeHTML(c.name)}</div>
+                        <div class="text-xs font-mono font-bold text-blue-300 mt-0.5">${escapeHTML(c.code)}</div>
+                    </div>
+                    <button type="button" onclick="copyToClipboard('${escapeHTML(c.code)}', 'Código copiado!')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition">
+                        Copiar
+                    </button>
+                </div>
+            `).join('');
+
+            document.getElementById('purchase-success-modal').classList.remove('hidden');
+        }
+
+        function closePurchaseSuccessModal() {
+            document.getElementById('purchase-success-modal').classList.add('hidden');
+            switchTab('inventario');
+        }
+
+        // ====================================================================
+        // RENDERIZAÇÃO: INVENTÁRIO
+        // ====================================================================
+        function setInventoryFilter(type) {
+            inventoryFilter = type;
+            const tabU = document.getElementById('inv-tab-unidade');
+            const tabP = document.getElementById('inv-tab-pacote');
+            if (type === 'unidade') {
+                tabU.className = 'pb-2.5 text-xs font-bold border-b-2 border-blue-500 text-blue-400 transition';
+                tabP.className = 'pb-2.5 text-xs font-bold border-b-2 border-transparent text-zinc-500 hover:text-zinc-300 transition';
+            } else {
+                tabP.className = 'pb-2.5 text-xs font-bold border-b-2 border-blue-500 text-blue-400 transition';
+                tabU.className = 'pb-2.5 text-xs font-bold border-b-2 border-transparent text-zinc-500 hover:text-zinc-300 transition';
+            }
+            renderInventory();
+        }
+
+        function renderInventory() {
+            if (!currentUser) return;
+            const inv = currentUser.inventory || [];
+            const unidades = inv.filter(i => i.type !== 'pacote');
+            const pacotes = inv.filter(i => i.type === 'pacote');
+
+            document.getElementById('inv-count-unidades').textContent = unidades.length;
+            document.getElementById('inv-count-pacotes').textContent = pacotes.length;
+            document.getElementById('inv-tab-count-u').textContent = unidades.length;
+            document.getElementById('inv-tab-count-p').textContent = pacotes.length;
+
+            const currentList = inventoryFilter === 'unidade' ? unidades : pacotes;
+            const listEl = document.getElementById('inventory-list');
+            const settings = getSettings();
+
+            if (currentList.length === 0) {
+                listEl.innerHTML = `
+                    <div class="py-10 flex flex-col items-center justify-center text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-600 mb-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+                        </div>
+                        <p class="text-xs text-zinc-500 mb-4">Nenhum item nesta categoria do inventário.</p>
+                        <button type="button" onclick="switchTab('loja')" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-900/40 transition">
+                            Ir para Loja
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = `
+                <div class="space-y-3">
+                    ${currentList.slice().reverse().map(item => `
+                        <div class="p-4 rounded-xl bg-[#0b0c10] border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-extrabold text-white">${escapeHTML(item.name)}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/60">${escapeHTML(item.date)}</span>
+                                </div>
+                                <div class="mt-1.5 flex items-center gap-2">
+                                    <span class="text-xs font-mono font-bold text-blue-400 bg-[#07080c] px-2.5 py-1 rounded-lg border border-zinc-800">${escapeHTML(item.code)}</span>
+                                </div>
+                                ${item.details ? `<p class="text-[11px] text-zinc-300 whitespace-pre-line mt-2 p-2.5 rounded-lg bg-[#08090d] border border-zinc-800/80">${escapeHTML(item.details)}</p>` : ''}
+                                <p class="text-[11px] text-zinc-500 mt-1.5">Envie este código para <span class="text-blue-400 font-semibold">${escapeHTML(settings.telegram)}</span> no Telegram para resgatar.</p>
+                            </div>
+                            <button type="button" onclick="copyToClipboard('${escapeHTML(item.code)}', 'Código ${escapeHTML(item.code)} copiado!')" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition shrink-0">
+                                Copiar Código
+                            </button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function copyAllCodes() {
+            const inv = currentUser.inventory || [];
+            if (inv.length === 0) {
+                showToast('Você ainda não possui códigos no inventário.', 'info');
+                return;
+            }
+            const allText = inv.map(i => `${i.name}: ${i.code}`).join('\n');
+            copyToClipboard(allText, 'Todos os códigos foram copiados!');
+        }
+
+        // ====================================================================
+        // RECARGA PIX MANUAL (VALORES R$ 20 A R$ 500 + CONFIRMAÇÃO COM CAIXA)
+        // ====================================================================
+        function openPixModal() {
+            resetPixModal();
+            document.getElementById('pix-modal').classList.remove('hidden');
+        }
+
+        function closePixModal() {
+            document.getElementById('pix-modal').classList.add('hidden');
+        }
+
+        function resetPixModal() {
+            document.getElementById('pix-step-amount').classList.remove('hidden');
+            document.getElementById('pix-step-code').classList.add('hidden');
+            document.getElementById('pix-step-confirm-form').classList.add('hidden');
+            document.getElementById('pix-error-msg').classList.add('hidden');
+        }
+
+        function selectPixPreset(val) {
+            document.getElementById('pix-amount-input').value = val;
+            document.getElementById('pix-error-msg').classList.add('hidden');
+        }
+
+        function proceedToPixPayment() {
+            const input = document.getElementById('pix-amount-input');
+            const errEl = document.getElementById('pix-error-msg');
+            const val = Number(parseFloat(input.value).toFixed(2));
+
+            if (isNaN(val) || val < 20 || val > 500) {
+                errEl.textContent = 'Informe um valor entre R$ 20,00 e R$ 500,00.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            pendingPixAmount = val;
+
+            const settings = getSettings();
+            const pixKey = settings.pixKey || 'diego.gomes.legal.br.cia@gmail.com';
+            const pixHolder = settings.pixHolder || 'Diego Gomes';
+
+            document.getElementById('pix-display-value').textContent = formatBRL(val);
+            document.getElementById('pix-manual-key-display').value = pixKey;
+            document.getElementById('pix-holder-display').textContent = pixHolder;
+
+            document.getElementById('pix-step-amount').classList.add('hidden');
+            document.getElementById('pix-step-code').classList.remove('hidden');
+            document.getElementById('pix-step-confirm-form').classList.add('hidden');
+        }
+
+        function copyManualPixKey() {
+            const key = document.getElementById('pix-manual-key-display').value;
+            copyToClipboard(key, `Chave PIX copiada! Transfira ${formatBRL(pendingPixAmount)} e informe abaixo.`);
+        }
+
+        function openPixConfirmationBox() {
+            document.getElementById('pix-step-code').classList.add('hidden');
+            document.getElementById('pix-step-confirm-form').classList.remove('hidden');
+
+            document.getElementById('pix-confirm-amount-badge').textContent = formatBRL(pendingPixAmount);
+            document.getElementById('pix-confirm-user').value = currentUser ? currentUser.username : '';
+            document.getElementById('pix-confirm-payer-name').value = '';
+            document.getElementById('pix-confirm-message').value = '';
+            document.getElementById('pix-confirm-payer-name').focus();
+        }
+
+        function backToPixKeyStep() {
+            document.getElementById('pix-step-confirm-form').classList.add('hidden');
+            document.getElementById('pix-step-code').classList.remove('hidden');
+        }
+
+        function submitPixConfirmation(e) {
+            e.preventDefault();
+            const userField = document.getElementById('pix-confirm-user').value.trim();
+            const payerName = document.getElementById('pix-confirm-payer-name').value.trim();
+            const messageText = document.getElementById('pix-confirm-message').value.trim();
+
+            if (!userField || !payerName || !messageText) {
+                showToast('Preencha seu user, o nome de quem pagou e a mensagem de confirmação.', 'error');
+                return;
+            }
+
+            const settings = getSettings();
+            const requests = [...getPixRequests()];
+            const nowStr = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+            const newReq = {
+                id: 'pix-' + Date.now(),
+                user: userField,
+                loggedAccount: currentUser ? currentUser.username : userField,
+                nomePix: payerName,
+                mensagem: messageText,
+                valor: pendingPixAmount,
+                chavePix: settings.pixKey || 'diego.gomes.legal.br.cia@gmail.com',
+                status: 'pendente',
+                date: nowStr
+            };
+
+            requests.push(newReq);
+            savePixRequests(requests);
+
+            closePixModal();
+            updateAllUI();
+            if (activeTab === 'admin') renderAdminPanel();
+
+            showToast('Confirmação enviada! O administrador foi notificado para conferir seu Pix e liberar o saldo.', 'success');
+            pendingPixAmount = 0;
+        }
+
+        // ====================================================================
+        // PAINEL ADMIN (Exclusivo para admin / nasser22)
+        // ====================================================================
+        function renderAdminPanel() {
+            const products = getProducts();
+            const users = getUsers();
+            const settings = getSettings();
+            const botScripts = getBotScripts();
+            const pixRequests = getPixRequests();
+            const purchaseNotifs = getPurchaseNotifs();
+
+            let updatedNotifs = false;
+            const notifsCopy = purchaseNotifs.map(n => {
+                if (!n.readByAdmin) {
+                    updatedNotifs = true;
+                    return { ...n, readByAdmin: true };
+                }
+                return n;
+            });
+            if (updatedNotifs) {
+                savePurchaseNotifs(notifsCopy);
+            }
+
+            const pendingPixCount = pixRequests.filter(r => r.status === 'pendente').length;
+            const pendingPill = document.getElementById('admin-pending-pill');
+            if (pendingPill) {
+                pendingPill.textContent = `${pendingPixCount} PIX pendente(s)`;
+            }
+
+            document.getElementById('admin-total-products').textContent = products.length;
+            document.getElementById('admin-pix-key').value = settings.pixKey || 'diego.gomes.legal.br.cia@gmail.com';
+            document.getElementById('admin-pix-holder').value = settings.pixHolder || 'Diego Gomes';
+            document.getElementById('admin-telegram').value = settings.telegram || '@drycard_suporte';
+
+            // Preencher campos de configuração do Firebase
+            const activeFb = getActiveFirebaseConfig();
+            document.getElementById('fb-apiKey').value = activeFb.apiKey || '';
+            document.getElementById('fb-authDomain').value = activeFb.authDomain || '';
+            document.getElementById('fb-databaseURL').value = activeFb.databaseURL || '';
+            document.getElementById('fb-projectId').value = activeFb.projectId || '';
+            document.getElementById('fb-storageBucket').value = activeFb.storageBucket || '';
+            document.getElementById('fb-messagingSenderId').value = activeFb.messagingSenderId || '';
+            document.getElementById('fb-appId').value = activeFb.appId || '';
+
+            // 1. Renderizar Solicitações de PIX (Notificações de Recarga)
+            const pixListEl = document.getElementById('admin-pix-requests-list');
+            if (pixRequests.length === 0) {
+                pixListEl.innerHTML = `<div class="p-4 rounded-xl bg-[#0b0c10] border border-zinc-800 text-xs text-zinc-500 text-center">Nenhuma confirmação de recarga PIX recebida ainda.</div>`;
+            } else {
+                pixListEl.innerHTML = pixRequests.slice().reverse().map(req => {
+                    const isPending = req.status === 'pendente';
+                    const cardBorder = isPending ? 'border-amber-500/60 bg-amber-950/15' : req.status === 'aprovado' ? 'border-emerald-500/30 bg-[#0b0c10]' : 'border-red-500/30 bg-[#0b0c10]';
+                    const badgeHTML = isPending
+                        ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold uppercase">Verifique o Pix • Pendente</span>`
+                        : req.status === 'aprovado'
+                        ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold uppercase">Aprovado & Creditado</span>`
+                        : `<span class="px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[10px] font-bold uppercase">Recusado</span>`;
+
+                    return `
+                        <div class="p-4 rounded-xl border ${cardBorder} space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    ${badgeHTML}
+                                    <span class="text-[11px] text-zinc-400">${escapeHTML(req.date)}</span>
+                                </div>
+                                <span class="text-base font-black text-emerald-400">${formatBRL(req.valor)}</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                <div class="p-2.5 rounded-lg bg-[#090a0f] border border-zinc-800">
+                                    <span class="text-[10px] uppercase text-zinc-500 block">User da Conta</span>
+                                    <span class="font-extrabold text-blue-300">${escapeHTML(req.user)}</span>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-[#090a0f] border border-zinc-800">
+                                    <span class="text-[10px] uppercase text-zinc-500 block">Nome de quem pagou no PIX</span>
+                                    <span class="font-extrabold text-white">${escapeHTML(req.nomePix)}</span>
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded-lg bg-[#07080c] border border-blue-500/30">
+                                <span class="text-[10px] uppercase tracking-wider text-blue-400 font-bold block mb-1">O que o cliente escreveu na caixa após o PIX:</span>
+                                <p class="text-xs text-zinc-100 whitespace-pre-line leading-relaxed">"${escapeHTML(req.mensagem)}"</p>
+                            </div>
+
+                            ${isPending ? `
+                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                    <button type="button" onclick="approvePixRequest('${req.id}')" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-950/50 transition">
+                                        ✓ Aprovar e Creditar ${formatBRL(req.valor)}
+                                    </button>
+                                    <button type="button" onclick="rejectPixRequest('${req.id}')" class="py-2.5 px-4 rounded-xl bg-red-950/50 hover:bg-red-900/70 border border-red-800/60 text-red-300 font-bold text-xs transition">
+                                        Recusar
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 2. Renderizar Notificações de Compras Concluídas
+            const pNotifListEl = document.getElementById('admin-purchase-notifs-list');
+            if (purchaseNotifs.length === 0) {
+                pNotifListEl.innerHTML = `<div class="p-3 rounded-xl bg-[#0b0c10] border border-zinc-800 text-xs text-zinc-500 text-center">Nenhuma compra concluída registrada ainda.</div>`;
+            } else {
+                pNotifListEl.innerHTML = purchaseNotifs.slice(0, 12).map(n => `
+                    <div class="p-3 rounded-xl bg-[#0b0c10] border border-blue-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                            <span class="font-extrabold text-emerald-400">Compra Concluída:</span>
+                            <span class="font-bold text-white">${escapeHTML(n.buyer)}</span> comprou
+                            <span class="text-blue-300 font-semibold">${escapeHTML(n.product)}</span>
+                            <div class="text-[11px] text-zinc-400 mt-0.5">
+                                Código gerado: <span class="font-mono text-blue-400 font-bold">${escapeHTML(n.code)}</span> • ${escapeHTML(n.date)}
+                            </div>
+                        </div>
+                        <span class="font-black text-white">${formatBRL(n.price)}</span>
+                    </div>
+                `).join('');
+            }
+
+            // 3. Preencher editor de falas do bot
+            document.getElementById('bot-msg-welcome').value = botScripts.welcome;
+            document.getElementById('bot-msg-full').value = botScripts.fullInfo;
+            document.getElementById('bot-msg-basic').value = botScripts.basicInfo;
+            document.getElementById('bot-msg-aux').value = botScripts.dadosAuxiliares;
+            document.getElementById('bot-msg-empty').value = botScripts.emptyCategory;
+            document.getElementById('bot-msg-added').value = botScripts.addedToCart;
+
+            // 4. Lista de produtos cadastrados
+            const prodListEl = document.getElementById('admin-products-list');
+            prodListEl.innerHTML = products.map(p => {
+                const catLabel = p.category || 'Full Info';
+                const badgeStyle = getCategoryBadgeClasses(catLabel);
+                return `
+                    <div class="p-3.5 rounded-xl bg-[#0b0c10] border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${badgeStyle}">
+                                    ${escapeHTML(catLabel)}
+                                </span>
+                                <span class="text-xs font-bold text-white truncate">${escapeHTML(p.name)}</span>
+                            </div>
+                            <div class="text-[11px] text-zinc-400 mt-1">
+                                Preço: <span class="text-emerald-400 font-bold">${formatBRL(p.price)}</span> • Estoque: <span class="text-white font-semibold">${p.stock} un.</span>
+                            </div>
+                            <p class="text-[11px] text-zinc-500 mt-0.5 line-clamp-1">${escapeHTML(p.details || p.desc)}</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="editAdminProduct('${p.id}')" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-300 text-xs font-bold transition">
+                                Editar
+                            </button>
+                            <button type="button" onclick="deleteAdminProduct('${p.id}')" class="px-3 py-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-800/50 text-red-300 text-xs font-semibold transition">
+                                Excluir
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // 5. Lista de usuários
+            const userListEl = document.getElementById('admin-users-list');
+            userListEl.innerHTML = users.map(u => `
+                <div class="p-3 rounded-xl bg-[#0b0c10] border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold text-white flex items-center gap-2">
+                            ${escapeHTML(u.username)}
+                            ${u.isAdmin ? '<span class="text-[10px] px-2 py-0.5 rounded bg-blue-600/20 text-blue-400 border border-blue-500/30">ADMIN</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-zinc-400 mt-0.5">Saldo atual: <span class="text-emerald-400 font-bold">${formatBRL(u.balance)}</span></div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="adminAddBalance('${escapeHTML(u.username)}', 20)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[11px] font-bold transition">+ R$ 20</button>
+                        <button type="button" onclick="adminAddBalance('${escapeHTML(u.username)}', 50)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold transition">+ R$ 50</button>
+                        <button type="button" onclick="adminAddBalance('${escapeHTML(u.username)}', 100)" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-[11px] font-bold transition">+ R$ 100</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function approvePixRequest(reqId) {
+            const requests = [...getPixRequests()];
+            const req = requests.find(r => r.id === reqId);
+            if (!req || req.status !== 'pendente') return;
+
+            const users = [...getUsers()];
+            const targetUser = users.find(u => u.username.toLowerCase() === req.user.toLowerCase())
+                || users.find(u => u.username.toLowerCase() === (req.loggedAccount || '').toLowerCase());
+
+            if (!targetUser) {
+                showToast(`Usuário "${req.user}" não encontrado. Verifique o nome cadastrado.`, 'error');
+                return;
+            }
+
+            targetUser.balance = Number((Number(targetUser.balance || 0) + Number(req.valor)).toFixed(2));
+            saveUsers(users);
+
+            req.status = 'aprovado';
+            savePixRequests(requests);
+
+            if (currentUser && currentUser.username.toLowerCase() === targetUser.username.toLowerCase()) {
+                currentUser = targetUser;
+            }
+
+            updateAllUI();
+            renderAdminPanel();
+            showToast(`PIX aprovado! ${formatBRL(req.valor)} creditado na conta de ${targetUser.username}.`, 'success');
+        }
+
+        function rejectPixRequest(reqId) {
+            const requests = [...getPixRequests()];
+            const req = requests.find(r => r.id === reqId);
+            if (!req || req.status !== 'pendente') return;
+
+            req.status = 'recusado';
+            savePixRequests(requests);
+            updateAllUI();
+            renderAdminPanel();
+            showToast(`Solicitação PIX de ${req.user} marcada como recusada.`, 'info');
+        }
+
+        function clearProcessedAdminLogs() {
+            const remainingPix = getPixRequests().filter(r => r.status === 'pendente');
+            savePixRequests(remainingPix);
+            savePurchaseNotifs([]);
+            updateAllUI();
+            renderAdminPanel();
+            showToast('Notificações já conferidas foram limpas.', 'success');
+        }
+
+        function handleSaveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('admin-prod-id').value;
+            const category = document.getElementById('admin-prod-category').value;
+            const name = document.getElementById('admin-prod-name').value.trim();
+            const price = parseFloat(document.getElementById('admin-prod-price').value);
+            const stock = parseInt(document.getElementById('admin-prod-stock').value, 10);
+            const desc = document.getElementById('admin-prod-desc').value.trim();
+            const details = document.getElementById('admin-prod-details').value.trim();
+
+            if (!name || isNaN(price) || isNaN(stock) || !desc || !details) {
+                showToast('Preencha todos os campos do produto corretamente.', 'error');
+                return;
+            }
+
+            const type = category === 'Pacote' ? 'pacote' : 'unidade';
+            const products = [...getProducts()];
+
+            if (id) {
+                const idx = products.findIndex(p => p.id === id);
+                if (idx !== -1) {
+                    products[idx] = { ...products[idx], name, category, type, price, stock, desc, details };
+                    showToast(`Produto "${name}" atualizado com sucesso!`, 'success');
+                }
+            } else {
+                products.unshift({
+                    id: 'prod-' + Date.now(),
+                    name,
+                    category,
+                    type,
+                    price,
+                    stock,
+                    desc,
+                    details
+                });
+                showToast(`Produto "${name}" criado em ${category}!`, 'success');
+            }
+
+            saveProducts(products);
+            resetAdminProductForm();
+            renderAdminPanel();
+            updateAllUI();
+        }
+
+        function editAdminProduct(id) {
+            const p = getProducts().find(item => item.id === id);
+            if (!p) return;
+
+            document.getElementById('admin-prod-id').value = p.id;
+            document.getElementById('admin-prod-category').value = p.category || (p.type === 'pacote' ? 'Pacote' : 'Full Info');
+            document.getElementById('admin-prod-name').value = p.name;
+            document.getElementById('admin-prod-price').value = Number(p.price).toFixed(2);
+            document.getElementById('admin-prod-stock').value = Number(p.stock);
+            document.getElementById('admin-prod-desc').value = p.desc || '';
+            document.getElementById('admin-prod-details').value = p.details || p.desc || '';
+
+            document.getElementById('admin-prod-form-title').innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                Editando: ${escapeHTML(p.name)}
+            `;
+            document.getElementById('admin-edit-badge').classList.remove('hidden');
+            document.getElementById('admin-save-prod-btn').textContent = 'Salvar Alterações do Produto';
+            document.getElementById('admin-cancel-edit').classList.remove('hidden');
+
+            const card = document.getElementById('admin-prod-form-card');
+            card.classList.add('border-amber-500/60', 'ring-1', 'ring-amber-500/30');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            showToast(`Editando "${p.name}". Altere os campos e clique em Salvar.`, 'info');
+        }
+
+        function resetAdminProductForm() {
+            document.getElementById('admin-product-form').reset();
+            document.getElementById('admin-prod-id').value = '';
+            document.getElementById('admin-prod-form-title').innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                Adicionar / Editar Produto
+            `;
+            document.getElementById('admin-edit-badge').classList.add('hidden');
+            document.getElementById('admin-save-prod-btn').textContent = 'Salvar Produto em Tempo Real';
+            document.getElementById('admin-cancel-edit').classList.add('hidden');
+
+            const card = document.getElementById('admin-prod-form-card');
+            card.classList.remove('border-amber-500/60', 'ring-1', 'ring-amber-500/30');
+        }
+
+        function deleteAdminProduct(id) {
+            const products = getProducts().filter(p => p.id !== id);
+            saveProducts(products);
+            renderAdminPanel();
+            updateAllUI();
+            showToast('Produto removido da loja.', 'info');
+        }
+
+        function restoreDefaultCatalog() {
+            saveProducts(getDefaultCatalog());
+            resetAdminProductForm();
+            renderAdminPanel();
+            updateAllUI();
+            showToast('Catálogo padrão (Full Info, Basic Info e Dados Auxiliares) restaurado!', 'success');
+        }
+
+        function handleSaveBotScripts(e) {
+            e.preventDefault();
+            const scripts = {
+                welcome: document.getElementById('bot-msg-welcome').value.trim(),
+                fullInfo: document.getElementById('bot-msg-full').value.trim(),
+                basicInfo: document.getElementById('bot-msg-basic').value.trim(),
+                dadosAuxiliares: document.getElementById('bot-msg-aux').value.trim(),
+                emptyCategory: document.getElementById('bot-msg-empty').value.trim(),
+                addedToCart: document.getElementById('bot-msg-added').value.trim()
+            };
+            saveBotScripts(scripts);
+            resetAiChat();
+            showToast('Falas do Mano DRY IA atualizadas em tempo real!', 'success');
+        }
+
+        function restoreDefaultBotScripts() {
+            saveBotScripts(DEFAULT_BOT_SCRIPTS);
+            renderAdminPanel();
+            resetAiChat();
+            showToast('Falas padrão do bot restauradas!', 'info');
+        }
+
+        function handleSaveSettings(e) {
+            e.preventDefault();
+            const pixKey = document.getElementById('admin-pix-key').value.trim();
+            const pixHolder = document.getElementById('admin-pix-holder').value.trim();
+            const telegram = document.getElementById('admin-telegram').value.trim();
+
+            saveSettings({ pixKey, pixHolder, telegram });
+            showToast('Chave PIX e Telegram atualizados!', 'success');
+        }
+
+        async function handleSaveFirebaseConfig(e) {
+            e.preventDefault();
+            const cfg = {
+                apiKey: document.getElementById('fb-apiKey').value.trim(),
+                authDomain: document.getElementById('fb-authDomain').value.trim(),
+                databaseURL: document.getElementById('fb-databaseURL').value.trim(),
+                projectId: document.getElementById('fb-projectId').value.trim(),
+                storageBucket: document.getElementById('fb-storageBucket').value.trim(),
+                messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+                appId: document.getElementById('fb-appId').value.trim()
+            };
+
+            if (!hasValidFirebaseConfig(cfg)) {
+                showToast('Preencha apiKey, databaseURL e projectId válidos do Firebase.', 'error');
+                return;
+            }
+
+            localStorage.setItem(STORAGE_KEYS.FB_OVERRIDE, JSON.stringify(cfg));
+            showToast('Conectando ao Firebase Realtime Database...', 'info');
+            await initFirebaseSync();
+            if (isFirebaseConnected) {
+                showToast('Firebase conectado e sincronizado em tempo real!', 'success');
+            } else {
+                showToast('Não foi possível conectar. Verifique as regras e a databaseURL.', 'error');
+            }
+        }
+
+        async function resetFirebaseOverride() {
+            localStorage.removeItem(STORAGE_KEYS.FB_OVERRIDE);
+            await initFirebaseSync();
+            renderAdminPanel();
+            showToast('Configuração de Firebase redefinida para o padrão do arquivo.', 'info');
+        }
+
+        function adminAddBalance(username, amount) {
+            const users = [...getUsers()];
+            const target = users.find(u => u.username === username);
+            if (!target) return;
+            target.balance = Number((target.balance + amount).toFixed(2));
+            saveUsers(users);
+            if (currentUser.username === username) {
+                currentUser.balance = target.balance;
+            }
+            updateAllUI();
+            renderAdminPanel();
+            showToast(`Adicionado ${formatBRL(amount)} para ${username}!`, 'success');
+        }
+
+        // Expor funções no escopo global (window) para os eventos inline HTML
+        Object.assign(window, {
+            openAuthForm,
+            closeAuthForm,
+            toggleAuthMode,
+            handleAuthSubmit,
+            logout,
+            handleBellClick,
+            switchTab,
+            renderDashboard,
+            setStoreCategoryFilter,
+            renderStore,
+            renderPackages,
+            openProductDetailsModal,
+            closeProductDetailsModal,
+            openAiChat,
+            closeAiChat,
+            resetAiChat,
+            handleAiCategorySelect,
+            handleAiAddToCart,
+            addToCart,
+            removeFromCart,
+            checkoutCart,
+            closePurchaseSuccessModal,
+            setInventoryFilter,
+            copyAllCodes,
+            openPixModal,
+            closePixModal,
+            resetPixModal,
+            selectPixPreset,
+            proceedToPixPayment,
+            copyManualPixKey,
+            openPixConfirmationBox,
+            backToPixKeyStep,
+            submitPixConfirmation,
+            approvePixRequest,
+            rejectPixRequest,
+            clearProcessedAdminLogs,
+            handleSaveProduct,
+            editAdminProduct,
+            resetAdminProductForm,
+            deleteAdminProduct,
+            restoreDefaultCatalog,
+            handleSaveBotScripts,
+            restoreDefaultBotScripts,
+            handleSaveSettings,
+            handleSaveFirebaseConfig,
+            resetFirebaseOverride,
+            adminAddBalance,
+            copyToClipboard
+        });
+
+        // ====================================================================
+        // BOOTSTRAP ON LOAD
+        // ====================================================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            initLocalFallbackState();
+
+            const savedUsername = localStorage.getItem(STORAGE_KEYS.SESSION);
+            if (savedUsername) {
+                const user = getUsers().find(u => u.username.toLowerCase() === savedUsername.toLowerCase());
+                if (user) {
+                    loginUser(user);
+                }
+            }
+
+            await initFirebaseSync();
+        });
+    </script>
+</body>
+</html>
